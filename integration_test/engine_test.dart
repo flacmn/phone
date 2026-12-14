@@ -10,8 +10,12 @@ import 'package:flacmn/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-Future<void> waitFor(WidgetTester tester, bool Function() ok, String what,
-    {Duration timeout = const Duration(seconds: 10)}) async {
+Future<void> waitFor(
+  WidgetTester tester,
+  bool Function() ok,
+  String what, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
   final end = DateTime.now().add(timeout);
   while (!ok()) {
     if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
@@ -41,17 +45,16 @@ void main() {
     await waitFor(tester, () => c.engine.playing && c.engine.position > 0.5, 'playback to start');
     expect(c.engine.index, 0);
     expect(c.engine.fileRate, 44100);
-    // Now playing shows the track: waited for, as the title can come a frame or two after the sound (it failed as a
-    // check straight after on the iPhone 15, iOS 26.4, 2026-12-04, and passed with the wait)
+    // Now playing shows the track: waited for, as the title can come a frame or two after the sound
     await waitFor(tester, () => find.text('Fifth').evaluate().isNotEmpty, 'Now playing to show the track');
-    print('FLACMN: now playing on screen');                    // for a screenshot from outside
+    print('FLACMN: now playing on screen'); // for a screenshot from outside
     await tester.pump(const Duration(seconds: 3));
     expect(blocks, greaterThan(5), reason: 'the scope tap should be sending samples');
 
     final before = c.engine.position;
     await waitFor(tester, () => c.engine.position > before + 0.5, 'the position to move on');
 
-    await c.seek(10.5);                                        // 1.5 s before the end of track 1
+    await c.seek(10.5); // 1.5 s before the end of track 1
     await waitFor(tester, () => c.engine.index == 1, 'track 2 to start by itself');
     expect(c.engine.playing, isTrue);
     expect(c.engine.position, lessThan(3));
@@ -67,18 +70,19 @@ void main() {
         }
       });
       await tester.pump(const Duration(milliseconds: 300));
-      top = 0;                                                 // what was already on its way at the old gain
+      top = 0; // what was already on its way at the old gain
       await tester.pump(const Duration(seconds: 1));
       await s.cancel();
       return top;
     }
+
     expect(c.gainMode, GainMode.album);
     final atAlbum = await peak();
     await c.setGainMode(GainMode.off);
     await waitFor(tester, () => c.engine.playing, 'playing again at the file\'s level');
     final asItIs = await peak();
     print('FLACMN: Glide peaks ${atAlbum.toStringAsFixed(3)} at the album gain, ${asItIs.toStringAsFixed(3)} off');
-    expect(atAlbum / asItIs, closeTo(0.708, 0.04));             // −3 dB
+    expect(atAlbum / asItIs, closeTo(0.708, 0.04)); // −3 dB
     await c.setGainMode(GainMode.album);
 
     final hi = c.library.albums.indexWhere((a) => a.title == 'Hi-res Test');
@@ -88,7 +92,7 @@ void main() {
 
     final glide = c.library.albums.firstWhere((a) => a.title == 'Test Signals').tracks[1].path;
     final at = c.engine.position;
-    await c.playNext([glide]);                                 // changes the queue without stopping the song
+    await c.playNext([glide]); // changes the queue without stopping the song
     await tester.pump(const Duration(milliseconds: 500));
     expect(c.engine.index, 0);
     expect(c.engine.position, greaterThan(at));

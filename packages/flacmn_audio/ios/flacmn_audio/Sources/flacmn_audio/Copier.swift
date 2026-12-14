@@ -4,7 +4,7 @@ import UIKit
 import UserNotifications
 
 /// Copying received files with iOS's background downloader, so a copy carries on with the app in the background,
-/// suspended or closed, and the phone locked (owner's approved "copying with the app closed or the phone locked").
+/// suspended or closed, and the phone locked.
 ///
 /// Dart hands over each file as a job: its URL and headers, and the hidden ".part" it fills (`from` bytes already
 /// there). iOS downloads it to a file of its own; when it's whole this writes it into the part (appended after a
@@ -263,8 +263,8 @@ final class Copier: NSObject, FlutterStreamHandler, URLSessionDownloadDelegate {
     }
   }
 
-  /// Every file handed over has come: say so when flacmn isn't in front (owner's approved "a notification when
-  /// done"). Delivered quietly (provisional), so iOS asks nothing first.
+  /// Every file handed over has come: say so when flacmn isn't in front. Delivered quietly (provisional), so iOS
+  /// asks nothing first.
   private func allDone() {                     // on the queue
     let n = copied, from = label
     guard n > 0 else { return }

@@ -1,6 +1,5 @@
-// A slider down the right edge of a long list (owner, 2026-12-04: "a slider for all the card views", to scroll
-// through A to Z): dragged, the list follows it and a square by the finger says where it is (the letter in A to Z, the
-// decade in Year …). It replaces the 2026-10-29 call for no A-to-Z index.
+// A slider down the right edge of a long list (to scroll through A to Z): dragged, the list follows it and a square by the finger says where it is (the letter in A to Z, the
+// decade in Year …).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,17 +10,24 @@ import 'theme.dart';
 /// thing at a place in the list ([count] of them, in order), shown while the slider is held; null shows none. The
 /// slider is only there when the list is more than about two screens long.
 class JumpBar extends StatefulWidget {
-  const JumpBar({super.key, required this.count, required this.builder, this.label, this.colour = ink,
-      this.top = 0, this.bottom = 0});
+  const JumpBar({
+    super.key,
+    required this.count,
+    required this.builder,
+    this.label,
+    this.colour = ink,
+    this.top = 0,
+    this.bottom = 0,
+  });
   final int count;
   final Widget Function(ScrollController controller) builder;
   final String? Function(int i)? label;
   final Color colour;
-  final double top, bottom;           // kept clear above and below the slider (the list's own padding)
+  final double top, bottom; // kept clear above and below the slider (the list's own padding)
 
   /// The slider's width, from the right edge: the cards' own margin is 16, so it takes little of the last one.
   static const width = 22.0;
-  static const thumb = 44.0;          // the thumb's length: a finger's width
+  static const thumb = 44.0; // the thumb's length: a finger's width
 
   @override
   State<JumpBar> createState() => _JumpBarState();
@@ -29,9 +35,9 @@ class JumpBar extends StatefulWidget {
 
 class _JumpBarState extends State<JumpBar> {
   final _ctl = ScrollController();
-  double? _held;                      // where the slider is held, 0 to 1, while it is
-  String? _said;                      // the label shown, for a tick each time it changes
-  bool _long = false;                 // long enough for a slider
+  double? _held; // where the slider is held, 0 to 1, while it is
+  String? _said; // the label shown, for a tick each time it changes
+  bool _long = false; // long enough for a slider
 
   @override
   void dispose() {
@@ -71,56 +77,86 @@ class _JumpBarState extends State<JumpBar> {
   }
 
   void _let() => setState(() {
-        _held = null;
-        _said = null;
-      });
+    _held = null;
+    _said = null;
+  });
 
   @override
   Widget build(BuildContext context) {
-    final list = NotificationListener<ScrollMetricsNotification>(onNotification: _measure,
-        child: widget.builder(_ctl));
+    final list = NotificationListener<ScrollMetricsNotification>(onNotification: _measure, child: widget.builder(_ctl));
     // the list always in the same place in the tree, so it keeps its place when the slider comes or goes
-    return LayoutBuilder(builder: (context, box) {
-      final track = box.maxHeight - widget.top - widget.bottom;
-      final on = _long && widget.count >= 2 && track >= JumpBar.thumb * 3;
-      return Stack(children: [
-        list,
-        if (on) Positioned(
-          top: widget.top, bottom: widget.bottom, right: 0, width: JumpBar.width,
-          // a screen reader scrolls the list itself
-          child: ExcludeSemantics(child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragStart: (d) => _hold(d.localPosition.dy, track),
-            onVerticalDragUpdate: (d) => _hold(d.localPosition.dy, track),
-            onVerticalDragEnd: (_) => _let(),
-            onVerticalDragCancel: _let,
-            child: ListenableBuilder(listenable: _ctl, builder: (context, _) {
-              final f = _held ?? _at;
-              return Stack(children: [
-                Positioned(
-                  top: f * (track - JumpBar.thumb), right: 6, width: _held != null ? 6 : 4, height: JumpBar.thumb,
-                  child: DecoratedBox(decoration: BoxDecoration(
-                      color: widget.colour.withValues(alpha: _held != null ? 0.85 : 0.3),
-                      borderRadius: BorderRadius.circular(3))),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final track = box.maxHeight - widget.top - widget.bottom;
+        final on = _long && widget.count >= 2 && track >= JumpBar.thumb * 3;
+        return Stack(
+          children: [
+            list,
+            if (on)
+              Positioned(
+                top: widget.top,
+                bottom: widget.bottom,
+                right: 0,
+                width: JumpBar.width,
+                // a screen reader scrolls the list itself
+                child: ExcludeSemantics(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragStart: (d) => _hold(d.localPosition.dy, track),
+                    onVerticalDragUpdate: (d) => _hold(d.localPosition.dy, track),
+                    onVerticalDragEnd: (_) => _let(),
+                    onVerticalDragCancel: _let,
+                    child: ListenableBuilder(
+                      listenable: _ctl,
+                      builder: (context, _) {
+                        final f = _held ?? _at;
+                        return Stack(
+                          children: [
+                            Positioned(
+                              top: f * (track - JumpBar.thumb),
+                              right: 6,
+                              width: _held != null ? 6 : 4,
+                              height: JumpBar.thumb,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: widget.colour.withValues(alpha: _held != null ? 0.85 : 0.3),
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ]);
-            }),
-          )),
-        ),
-        if (on && _held != null && _said != null)
-          Positioned(
-            top: widget.top + _held! * (track - JumpBar.thumb) + JumpBar.thumb / 2 - 32, right: JumpBar.width + 12,
-            child: IgnorePointer(child: Container(
-              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              alignment: Alignment.center,
-              color: widget.colour,
-              child: Text(_said!, maxLines: 1, textScaler: TextScaler.noScaling,
-                  style: TextStyle(fontSize: _said!.length <= 2 ? 30 : 18, fontWeight: FontWeight.w700,
-                      color: widget.colour.computeLuminance() > 0.5 ? ink : scr)),
-            )),
-          ),
-      ]);
-    });
+              ),
+            if (on && _held != null && _said != null)
+              Positioned(
+                top: widget.top + _held! * (track - JumpBar.thumb) + JumpBar.thumb / 2 - 32,
+                right: JumpBar.width + 12,
+                child: IgnorePointer(
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    color: widget.colour,
+                    child: Text(
+                      _said!,
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: _said!.length <= 2 ? 30 : 18,
+                        fontWeight: FontWeight.w700,
+                        color: widget.colour.computeLuminance() > 0.5 ? ink : scr,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

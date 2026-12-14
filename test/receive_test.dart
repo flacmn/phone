@@ -13,23 +13,37 @@ class Desk {
   Map<Object?, Object?>? paired, had;
   final wanted = <List<Object?>>[];
   final damaged = <String, int>{};
+  var stopped = false; // Stop pressed on the computer: the album's files answer 410
   var fetched = 0;
-  var preparing = 0;                       // /phone/albums says "preparing" this many more times
-  var albums = <Map<String, Object?>>[];    // offered besides the main album (chosen on the phone)
-  List<Map<String, Object?>>? customTags;   // Settings › Custom tags (2026-12-09); null: an older computer
-  var custom = <String, String>{};          // the main album's choices
+  var preparing = 0; // /phone/albums says "preparing" this many more times
+  var albums = <Map<String, Object?>>[]; // offered besides the main album (chosen on the phone)
+  List<Map<String, Object?>>? customTags; // Settings › Custom tags; null: an older computer
+  var custom = <String, String>{}; // the main album's choices
 }
 
 /// A stand-in for desktop flacmn: code 123456, one album of two files (one in a disc folder), each listed with its
-/// SHA-256 (`hashes: false` for a computer from before 2026-12-04), and a library of three albums to choose from.
-Future<HttpServer> desktop(Map<String, List<int>> files, {String dir = 'Nina Simone/Pastel Blues', Desk? desk,
-    bool hashes = true, bool library = true}) async {
+/// SHA-256 (`hashes: false` for an older computer), and a library of three albums to choose from.
+Future<HttpServer> desktop(
+  Map<String, List<int>> files, {
+  String dir = 'Nina Simone/Pastel Blues',
+  Desk? desk,
+  bool hashes = true,
+  bool library = true,
+}) async {
   final d = desk ?? Desk();
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   final lib = [
     for (final (i, t) in ['Pastel Blues', 'Wild Is the Wind', 'Baltimore'].indexed)
-      {'id': 'L$i', 'title': t, 'artist': 'Nina Simone', 'year': '${1965 + i}', 'quality': 'lossless',
-        'size': 1000 * (i + 1), if (i == 0) 'cover': '/phone/cover?id=L0', if (i == 0) 'on_phone': true},
+      {
+        'id': 'L$i',
+        'title': t,
+        'artist': 'Nina Simone',
+        'year': '${1965 + i}',
+        'quality': 'lossless',
+        'size': 1000 * (i + 1),
+        if (i == 0) 'cover': '/phone/cover?id=L0',
+        if (i == 0) 'on_phone': true,
+      },
   ];
   server.listen((req) async {
     final res = req.response;
@@ -46,28 +60,37 @@ Future<HttpServer> desktop(Map<String, List<int>> files, {String dir = 'Nina Sim
     } else if (!authed) {
       res.statusCode = 401;
     } else if (req.uri.path == '/phone/albums') {
-      res.write(jsonEncode({
-        'albums': [
-          {'id': 'a1', 'artist': 'Nina Simone', 'title': 'Pastel Blues', 'dir': dir,
-            'files': [
-              for (final e in files.entries)
-                {'path': e.key, 'size': e.value.length, if (hashes) 'sha256': sha256.convert(e.value).toString()},
-            ],
-            if (d.custom.isNotEmpty) 'custom': d.custom},
-          ...d.albums,
-        ],
-        if (d.preparing > 0) 'preparing': true,
-        if (d.customTags != null) 'custom_tags': d.customTags,
-      }));
+      res.write(
+        jsonEncode({
+          'albums': [
+            {
+              'id': 'a1',
+              'artist': 'Nina Simone',
+              'title': 'Pastel Blues',
+              'dir': dir,
+              'files': [
+                for (final e in files.entries)
+                  {'path': e.key, 'size': e.value.length, if (hashes) 'sha256': sha256.convert(e.value).toString()},
+              ],
+              if (d.custom.isNotEmpty) 'custom': d.custom,
+            },
+            ...d.albums,
+          ],
+          if (d.preparing > 0) 'preparing': true,
+          if (d.customTags != null) 'custom_tags': d.customTags,
+        }),
+      );
       if (d.preparing > 0) d.preparing--;
     } else if (req.uri.path == '/phone/file' && '${req.uri.queryParameters['album']}'.startsWith('w')) {
-      res.add(const [1, 2, 3]);                 // an album chosen on the phone
+      res.add(const [1, 2, 3]); // an album chosen on the phone
+    } else if (req.uri.path == '/phone/file' && d.stopped) {
+      res.statusCode = 410;
     } else if (req.uri.path == '/phone/file' && files.containsKey(path)) {
       d.fetched++;
       final bytes = [...files[path]!];
       if ((d.damaged[path] ?? 0) > 0) {
         d.damaged[path] = d.damaged[path]! - 1;
-        bytes[bytes.length ~/ 2] ^= 1;          // arrives whole, with one wrong bit
+        bytes[bytes.length ~/ 2] ^= 1; // arrives whole, with one wrong bit
       }
       res.add(bytes);
     } else if (req.uri.path == '/phone/have') {
@@ -82,13 +105,31 @@ Future<HttpServer> desktop(Map<String, List<int>> files, {String dir = 'Nina Sim
     } else if (library && req.uri.path == '/phone/want') {
       final ids = (jsonDecode(await utf8.decodeStream(req)) as Map)['albums'] as List;
       d.wanted.add(ids);
-      d.preparing = 1;                         // gets them ready, then offers them
+      d.preparing = 1; // gets them ready, then offers them
       d.albums = [
         for (final id in ids)
-          {'id': 'w$id', 'artist': 'Nina Simone', 'title': '$id', 'dir': 'Nina Simone/$id',
-            'files': [{'path': '01.flac', 'size': 3, 'sha256': sha256.convert([1, 2, 3]).toString()}]},
+          {
+            'id': 'w$id',
+            'artist': 'Nina Simone',
+            'title': '$id',
+            'dir': 'Nina Simone/$id',
+            'files': [
+              {
+                'path': '01.flac',
+                'size': 3,
+                'sha256': sha256.convert([1, 2, 3]).toString(),
+              },
+            ],
+          },
       ];
-      res.write(jsonEncode({'added': ids.length, 'albums': [for (final id in ids) {'id': id, 'format': 'flac16'}]}));
+      res.write(
+        jsonEncode({
+          'added': ids.length,
+          'albums': [
+            for (final id in ids) {'id': id, 'format': 'flac16'},
+          ],
+        }),
+      );
     } else {
       res.statusCode = 404;
     }
@@ -113,7 +154,7 @@ void main() {
 
     await expectLater(client.pair('999999', 'iPhone'), throwsA(isA<SyncException>()));
     expect(await client.pair('123456', 'iPhone'), 'tok');
-    expect((client.pairedId, client.pairedName), ('mac-id', 'flacmn on a Mac'));     // the computer's own id and name
+    expect((client.pairedId, client.pairedName), ('mac-id', 'flacmn on a Mac')); // the computer's own id and name
     final [album] = await client.albums();
     expect((album.title, album.size), ('Pastel Blues', 70003));
     expect(SyncClient.present(album, tmp.path), 0);
@@ -135,7 +176,7 @@ void main() {
         ..bufferOutput = false
         ..contentLength = 1000
         ..add(List.filled(400, 7));
-      await res.flush();                                            // then nothing: the Wi-Fi went quiet
+      await res.flush(); // then nothing: the Wi-Fi went quiet
     });
     final was = SyncClient.stallWait;
     SyncClient.stallWait = const Duration(milliseconds: 300);
@@ -144,14 +185,18 @@ void main() {
     addTearDown(client.close);
     const album = OfferedAlbum(id: 'a1', artist: 'A', title: 'T', dir: 'A/T', files: [OfferedFile('01.flac', 1000)]);
     final dest = File(p.join(tmp.path, 'A', 'T', '01.flac'));
-    await expectLater(client.fetch(album, album.files.single, dest).timeout(const Duration(seconds: 5)),
-        throwsA(isA<SyncException>()));
+    await expectLater(
+      client.fetch(album, album.files.single, dest).timeout(const Duration(seconds: 5)),
+      throwsA(isA<SyncException>()),
+    );
     expect(File(p.join(dest.parent.path, '.01.flac.part')).lengthSync(), 400);
     expect(dest.existsSync(), isFalse);
   });
 
   test('a lost token asks for pairing again', () async {
-    final server = await desktop({'a.flac': [1]});
+    final server = await desktop({
+      'a.flac': [1],
+    });
     addTearDown(() => server.close(force: true));
     final client = SyncClient(at(server), token: 'old');
     addTearDown(client.close);
@@ -170,9 +215,14 @@ void main() {
     });
     final client = SyncClient(at(server));
     addTearDown(client.close);
-    await expectLater(client.pair('123456', 'phone'), throwsA(isA<SyncException>()
-        .having((e) => e.message, 'message', 'Too many wrong codes. Try again in 5 minutes.')
-        .having((e) => e.status, 'status', 429)));
+    await expectLater(
+      client.pair('123456', 'phone'),
+      throwsA(
+        isA<SyncException>()
+            .having((e) => e.message, 'message', 'Too many wrong codes. Try again in 5 minutes.')
+            .having((e) => e.status, 'status', 429),
+      ),
+    );
     expect(waitWords(retryAfter(null)), 'a minute');
     expect(waitWords(retryAfter('61')), '2 minutes');
     final now = DateTime.utc(2026, 11, 9, 12);
@@ -185,7 +235,9 @@ void main() {
     for (final bad in ['../x', '/etc/x', 'a/../../x', 'a\\b', '.hidden/x', 'a//b', '']) {
       expect(safeRelative(bad), isNull, reason: bad);
     }
-    final server = await desktop({'a.flac': [1]}, dir: '../Escape');
+    final server = await desktop({
+      'a.flac': [1],
+    }, dir: '../Escape');
     addTearDown(() => server.close(force: true));
     final client = SyncClient(at(server), token: 'tok');
     addTearDown(client.close);
@@ -196,10 +248,13 @@ void main() {
 
   test('a typed address: as the computer shows it, with http:// or a name, kept by host', () {
     final k = parseAddress(' 130.63.220.149:55324 ')!;
-    expect((k.host, k.port, k.id, k.typed, k.address), ('130.63.220.149', 55324, 'addr:130.63.220.149', true, '130.63.220.149:55324'));
+    expect(
+      (k.host, k.port, k.id, k.typed, k.address),
+      ('130.63.220.149', 55324, 'addr:130.63.220.149', true, '130.63.220.149:55324'),
+    );
     expect(parseAddress('http://130.63.220.149:55324/')!.address, '130.63.220.149:55324');
-    expect(parseAddress('Alecs-Mac.local:8080')!.host, 'alecs-mac.local');
-    expect(parseAddress('130.63.220.149:1234')!.id, k.id);               // a new port: the same pairing
+    expect(parseAddress('Sams-Mac.local:8080')!.host, 'sams-mac.local');
+    expect(parseAddress('130.63.220.149:1234')!.id, k.id); // a new port: the same pairing
     for (final bad in ['', '130.63.220.149', ':55324', '130.63.220.149:0', 'x:70000', 'a b:1', '.local:1', 'a..b:1']) {
       expect(parseAddress(bad), isNull, reason: bad);
     }
@@ -211,9 +266,9 @@ void main() {
     expect(list.read(), isEmpty);
     list.save(Computer.typed('10.0.0.2', 1000));
     list.save(Computer.typed('mac.local', 2000));
-    list.save(Computer.typed('10.0.0.2', 1001));                       // flacmn opened again on a new port
+    list.save(Computer.typed('10.0.0.2', 1001)); // flacmn opened again on a new port
     expect([for (final k in list.read()) k.address], ['mac.local:2000', '10.0.0.2:1001']);
-    list.save(Computer.typed('mac.local', 2000, name: 'flacmn on a Mac'));     // named by its pairing answer
+    list.save(Computer.typed('mac.local', 2000, name: 'flacmn on a Mac')); // named by its pairing answer
     expect(list.read().last.name, 'flacmn on a Mac');
     list.forget(Computer.typed('mac.local', 1));
     expect([for (final k in list.read()) k.address], ['10.0.0.2:1001']);
@@ -246,6 +301,22 @@ void main() {
     expect(SyncClient.present(album, tmp.path), album.size);
   });
 
+  test('an album taken back by Stop on the computer answers 410, said as stopped there', () async {
+    final server = await desktop({'01.flac': List.generate(500, (i) => i % 9)}, desk: Desk()..stopped = true);
+    addTearDown(() => server.close(force: true));
+    final client = SyncClient(at(server), token: 'tok');
+    addTearDown(client.close);
+    final [album] = await client.albums();
+    await expectLater(
+      client.download(album, tmp.path),
+      throwsA(
+        isA<SyncException>()
+            .having((e) => e.status, 'status', 410)
+            .having((e) => e.message, 'message', 'Stopped on a Mac'),
+      ),
+    );
+  });
+
   test('damaged twice: nothing under its name, and said in plain words', () async {
     final files = {'01.flac': List.generate(5000, (i) => i % 7)};
     final desk = Desk()..damaged['01.flac'] = 2;
@@ -254,11 +325,21 @@ void main() {
     final client = SyncClient(at(server), token: 'tok');
     addTearDown(client.close);
     final [album] = await client.albums();
-    await expectLater(client.download(album, tmp.path), throwsA(isA<SyncException>()
-        .having((e) => e.message, 'message', '01.flac arrived damaged twice. Receive again to retry.')));
+    await expectLater(
+      client.download(album, tmp.path),
+      throwsA(
+        isA<SyncException>().having(
+          (e) => e.message,
+          'message',
+          '01.flac arrived damaged twice. Receive again to retry.',
+        ),
+      ),
+    );
     final dir = Directory(p.join(tmp.path, 'Nina Simone', 'Pastel Blues'));
-    expect(dir.listSync().map((e) => p.basename(e.path)).where((n) => n.endsWith('.flac') || n.endsWith('.part')),
-        isEmpty);
+    expect(
+      dir.listSync().map((e) => p.basename(e.path)).where((n) => n.endsWith('.flac') || n.endsWith('.part')),
+      isEmpty,
+    );
   });
 
   test('a resumed file is hashed from its part and the rest', () async {
@@ -285,12 +366,20 @@ void main() {
   });
 
   test('a file the computer changed in place (same size, new hash) is fetched again; one from before is not', () async {
-    final album = OfferedAlbum(id: 'a', artist: 'A', title: 'T', dir: 'A/T',
-        files: [const OfferedFile('01.flac', 3, sha256: 'new'), const OfferedFile('02.flac', 3, sha256: 'x')]);
+    final album = OfferedAlbum(
+      id: 'a',
+      artist: 'A',
+      title: 'T',
+      dir: 'A/T',
+      files: [
+        const OfferedFile('01.flac', 3, sha256: 'new'),
+        const OfferedFile('02.flac', 3, sha256: 'x'),
+      ],
+    );
     final dir = Directory(p.join(tmp.path, 'A', 'T'))..createSync(recursive: true);
     File(p.join(dir.path, '01.flac')).writeAsBytesSync([1, 2, 3]);
     File(p.join(dir.path, '02.flac')).writeAsBytesSync([1, 2, 3]);
-    ReceivedHashes(dir.path).put('01.flac', 'old');                 // 02 came before hashes: taken at its size
+    ReceivedHashes(dir.path).put('01.flac', 'old'); // 02 came before hashes: taken at its size
     expect(SyncClient.present(album, tmp.path), 3);
     expect(SyncClient.sameHash(null, 'x'), isTrue);
     expect(SyncClient.sameHash('a', null), isTrue);
@@ -310,7 +399,9 @@ void main() {
 
   test('the phone says what it plays when it pairs and with what it has', () async {
     final desk = Desk();
-    final server = await desktop({'a.flac': [1]}, desk: desk);
+    final server = await desktop({
+      'a.flac': [1],
+    }, desk: desk);
     addTearDown(() => server.close(force: true));
     final client = SyncClient(at(server));
     addTearDown(client.close);
@@ -325,7 +416,9 @@ void main() {
 
   test('choosing albums on the phone: the library a page at a time, its covers, and asking for some', () async {
     final desk = Desk();
-    final server = await desktop({'a.flac': [1]}, desk: desk);
+    final server = await desktop({
+      'a.flac': [1],
+    }, desk: desk);
     addTearDown(() => server.close(force: true));
     final client = SyncClient(at(server), token: 'tok');
     addTearDown(client.close);
@@ -336,7 +429,9 @@ void main() {
     expect((all.first.onPhone, all.first.year, all.first.size, all[1].cover), (true, '1965', 1000, null));
     expect(await client.cover(all.first.cover!), [0xFF, 0xD8, 1, 2, 3]);
     expect(await client.want(['L1', 'L2']), 2);
-    expect(desk.wanted, [['L1', 'L2']]);
+    expect(desk.wanted, [
+      ['L1', 'L2'],
+    ]);
     await client.albums();
     expect(client.preparing, isTrue, reason: 'getting them ready: ask again');
     final offered = await client.albums();
@@ -345,7 +440,9 @@ void main() {
   });
 
   test('an older computer has no library to choose from', () async {
-    final server = await desktop({'a.flac': [1]}, library: false);
+    final server = await desktop({
+      'a.flac': [1],
+    }, library: false);
     addTearDown(() => server.close(force: true));
     final client = SyncClient(at(server), token: 'tok');
     addTearDown(client.close);

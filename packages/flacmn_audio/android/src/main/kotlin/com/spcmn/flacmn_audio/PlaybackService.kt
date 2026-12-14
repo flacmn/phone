@@ -16,7 +16,13 @@ class PlaybackService : MediaSessionService() {
         val open = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
-        session = MediaSession.Builder(this, player).apply { if (open != null) setSessionActivity(open) }.build()
+        val s = MediaSession.Builder(this, player).apply { if (open != null) setSessionActivity(open) }.build()
+        session = s
+        // Media3 posts the playing notification (and with it the shade's and lock screen's controls, and the
+        // foreground state that keeps playing in the background) only for a session added to the service. A
+        // controller connecting would add it; nothing in the app connects one, so it's added here (seen on a Pixel 2
+        // XL, Android 11, 2026-11-30: playing, but shown nowhere outside the app).
+        addSession(s)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session

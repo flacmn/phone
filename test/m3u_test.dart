@@ -1,4 +1,4 @@
-// Playlists in and out as M3U8 (feature audit 2026-12-04, §3 D): the parsing, matching an M3U's lines to the library's
+// Playlists in and out as M3U8 : the parsing, matching an M3U's lines to the library's
 // songs, and the exported text.
 import 'dart:convert';
 import 'dart:io';
@@ -25,17 +25,25 @@ final songs = <M3uSong>[
 void main() {
   group('parseM3u', () {
     test('#EXTINF goes with the next line; other # lines skipped', () {
-      final e = parseM3u('#EXTM3U\n#PLAYLIST:Mine\n#EXTINF:183,Nina Simone - Be My Husband\n'
-          'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n\n#EXTGRP:x\nplain.flac\n');
+      final e = parseM3u(
+        '#EXTM3U\n#PLAYLIST:Mine\n#EXTINF:183,Nina Simone - Be My Husband\n'
+        'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n\n#EXTGRP:x\nplain.flac\n',
+      );
       expect(e, hasLength(2));
-      expect(e[0], (location: 'Nina Simone/Pastel Blues/01 - Be My Husband.flac', artist: 'Nina Simone',
-          title: 'Be My Husband', seconds: 183));
+      expect(e[0], (
+        location: 'Nina Simone/Pastel Blues/01 - Be My Husband.flac',
+        artist: 'Nina Simone',
+        title: 'Be My Husband',
+        seconds: 183,
+      ));
       expect(e[1], (location: 'plain.flac', artist: '', title: '', seconds: -1));
     });
 
     test('CRLF, attributes before the comma, a title with a dash and a comma, no artist', () {
-      final e = parseM3u('#EXTM3U\r\n#EXTINF:-1 tvg-id="x",AC - DC - Back, in Black\r\nC:\\Music\\a.flac\r\n'
-          '#EXTINF:12,Just a title\r\nb.flac\r\n');
+      final e = parseM3u(
+        '#EXTM3U\r\n#EXTINF:-1 tvg-id="x",AC - DC - Back, in Black\r\nC:\\Music\\a.flac\r\n'
+        '#EXTINF:12,Just a title\r\nb.flac\r\n',
+      );
       expect(e[0].seconds, -1);
       expect((e[0].artist, e[0].title), ('AC', 'DC - Back, in Black'));
       expect(e[0].location, r'C:\Music\a.flac');
@@ -87,13 +95,17 @@ void main() {
     });
 
     test('another format of the same song (the desktop sent AAC) matches by name', () {
-      expect(find('Nina Simone/Pastel Blues (AAC 256)/02 - Nobody.m4a'),
-          '$root/Nina Simone/Pastel Blues/02 - Nobody.flac');
+      expect(
+        find('Nina Simone/Pastel Blues (AAC 256)/02 - Nobody.m4a'),
+        '$root/Nina Simone/Pastel Blues/02 - Nobody.flac',
+      );
     });
 
     test('by #EXTINF artist and title when the path is no help', () {
-      expect(find('/elsewhere/x.mp3', artist: 'NINA SIMONE', title: 'nobody'),
-          '$root/Nina Simone/Pastel Blues/02 - Nobody.flac');
+      expect(
+        find('/elsewhere/x.mp3', artist: 'NINA SIMONE', title: 'nobody'),
+        '$root/Nina Simone/Pastel Blues/02 - Nobody.flac',
+      );
       expect(find('/elsewhere/x.mp3', title: 'Human Behaviour'), '$root/Björk/Debut/01.flac');
       expect(find('/elsewhere/x.mp3', artist: 'Someone', title: 'Nobody'), isNull);
     });
@@ -112,8 +124,10 @@ void main() {
     test('a path relative to its music folder, or its album folder as the computer named it', () {
       const docs = '/app/Documents', into = '$docs/From flacmn', stream = '/app/Support/stream';
       const folders = [docs, '/picked/Music', '/picked/Music/Jazz'];
-      expect(m3uPath('$into/Nina Simone/Pastel Blues/01.flac', folders: folders, into: into, stream: stream),
-          'Nina Simone/Pastel Blues/01.flac');
+      expect(
+        m3uPath('$into/Nina Simone/Pastel Blues/01.flac', folders: folders, into: into, stream: stream),
+        'Nina Simone/Pastel Blues/01.flac',
+      );
       expect(m3uPath('$docs/Copied/Album/01.flac', folders: folders, into: into), 'Copied/Album/01.flac');
       expect(m3uPath('/picked/Music/Jazz/Miles/Kind of Blue/01.flac', folders: folders), 'Miles/Kind of Blue/01.flac');
       expect(m3uPath('$stream/abc123/Björk/Post/01.flac', folders: folders, stream: stream), 'Björk/Post/01.flac');
@@ -126,8 +140,11 @@ void main() {
         (path: 'Gone/Album/03.flac', song: null, seconds: -1),
         (path: 'x.flac', song: (path: 'x', artist: '', title: 'Line\nbreak'), seconds: 3),
       ]);
-      expect(text, '#EXTM3U\n#PLAYLIST:Mine\n#EXTINF:183,Nina Simone - Be My Husband\n'
-          'Nina Simone/Pastel Blues/01 - Be My Husband.flac\nGone/Album/03.flac\n#EXTINF:3,Line break\nx.flac\n');
+      expect(
+        text,
+        '#EXTM3U\n#PLAYLIST:Mine\n#EXTINF:183,Nina Simone - Be My Husband\n'
+        'Nina Simone/Pastel Blues/01 - Be My Husband.flac\nGone/Album/03.flac\n#EXTINF:3,Line break\nx.flac\n',
+      );
     });
 
     test('what is exported imports back to the same songs', () {
@@ -145,21 +162,39 @@ void main() {
     final c = Collection(support: dir.path)
       ..folders = [root]
       ..library = Library('', [
-        Album(dir: '$root/Nina Simone/Pastel Blues', artist: 'Nina Simone', title: 'Pastel Blues', year: '1965',
-            quality: 'lossless', fmt: 'FLAC 16/44.1', rate: '', colour: '#000000', size: 1, tracks: const [
-              Track('$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac', 'Be My Husband', 183),
-              Track('$root/Nina Simone/Pastel Blues/02 - Nobody.flac', 'Nobody', 200),
-            ]),
+        Album(
+          dir: '$root/Nina Simone/Pastel Blues',
+          artist: 'Nina Simone',
+          title: 'Pastel Blues',
+          year: '1965',
+          quality: 'lossless',
+          fmt: 'FLAC 16/44.1',
+          rate: '',
+          colour: '#000000',
+          size: 1,
+          tracks: const [
+            Track('$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac', 'Be My Husband', 183),
+            Track('$root/Nina Simone/Pastel Blues/02 - Nobody.flac', 'Nobody', 200),
+          ],
+        ),
       ]);
-    final r = c.importM3u('Trip', '#EXTM3U\nNina Simone/Pastel Blues/02 - Nobody.flac\nmissing.flac\n'
-        '#EXTINF:183,Nina Simone - Be My Husband\nC:\\old\\path.flac\n');
+    final r = c.importM3u(
+      'Trip',
+      '#EXTM3U\nNina Simone/Pastel Blues/02 - Nobody.flac\nmissing.flac\n'
+          '#EXTINF:183,Nina Simone - Be My Husband\nC:\\old\\path.flac\n',
+    );
     expect((r.found, r.total), (2, 3));
     expect(r.pl!.name, 'Trip');
-    expect(r.pl!.tracks, ['$root/Nina Simone/Pastel Blues/02 - Nobody.flac',
-        '$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac']);
-    expect(c.m3uOf(r.pl!), '#EXTM3U\n#PLAYLIST:Trip\n#EXTINF:200,Nina Simone - Nobody\n'
-        'Nina Simone/Pastel Blues/02 - Nobody.flac\n#EXTINF:183,Nina Simone - Be My Husband\n'
-        'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n');
+    expect(r.pl!.tracks, [
+      '$root/Nina Simone/Pastel Blues/02 - Nobody.flac',
+      '$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac',
+    ]);
+    expect(
+      c.m3uOf(r.pl!),
+      '#EXTM3U\n#PLAYLIST:Trip\n#EXTINF:200,Nina Simone - Nobody\n'
+      'Nina Simone/Pastel Blues/02 - Nobody.flac\n#EXTINF:183,Nina Simone - Be My Husband\n'
+      'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n',
+    );
     final none = c.importM3u('Empty', 'nothing.flac\n');
     expect((none.pl, none.found, none.total), (null, 0, 1));
   });
@@ -167,23 +202,38 @@ void main() {
   Collection withNina() => Collection()
     ..folders = [root]
     ..library = Library('', [
-      Album(dir: '$root/Nina Simone/Pastel Blues', artist: 'Nina Simone', title: 'Pastel Blues', year: '1965',
-          quality: 'lossless', fmt: 'FLAC 16/44.1', rate: '', colour: '#5C53A2', size: 1, tracks: const [
-            Track('$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac', 'Be My Husband', 183),
-          ]),
+      Album(
+        dir: '$root/Nina Simone/Pastel Blues',
+        artist: 'Nina Simone',
+        title: 'Pastel Blues',
+        year: '1965',
+        quality: 'lossless',
+        fmt: 'FLAC 16/44.1',
+        rate: '',
+        colour: '#5C53A2',
+        size: 1,
+        tracks: const [Track('$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac', 'Be My Husband', 183)],
+      ),
     ]);
 
-  testWidgets('Playlists › Import playlist: a file from Files becomes a playlist, and says how many were found',
-      (tester) async {
+  testWidgets('Playlists › Import playlist: a file from Files becomes a playlist, and says how many were found', (
+    tester,
+  ) async {
     final dir = Directory.systemTemp.createTempSync('m3u');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/Road trip.m3u8')
       ..writeAsStringSync('#EXTM3U\nNina Simone/Pastel Blues/01 - Be My Husband.flac\nGone/x.flac\n');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async =>
-            call.method == 'pickPlaylist' ? file.path : null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flacmn_audio'),
+      (call) async => call.method == 'pickPlaylist' ? file.path : null,
+    );
     final c = withNina();
-    await tester.pumpWidget(MaterialApp(theme: theme(), home: Playlists(c: c)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: Playlists(c: c),
+      ),
+    );
     await tester.runAsync(() async {
       await tester.tap(find.text('Import playlist'));
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -191,7 +241,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.playlists.map((pl) => pl.name), ['Liked songs', 'Road trip']);
     expect(find.text('1 of 2 songs found'), findsOneWidget);
-    expect(find.text('Road trip'), findsWidgets);                   // its page is open
+    expect(find.text('Road trip'), findsWidgets); // its page is open
   });
 
   testWidgets("a playlist's … › Export hands an M3U8 to the share sheet; not offered when it's empty", (tester) async {
@@ -206,7 +256,12 @@ void main() {
       ..setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (call) async => dir.path);
     final c = withNina();
     final empty = c.newPlaylist('Empty');
-    await tester.pumpWidget(MaterialApp(theme: theme(), home: PlaylistScreen(c: c, pl: empty)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: PlaylistScreen(c: c, pl: empty),
+      ),
+    );
     await tester.tap(find.byTooltip('More for Empty'));
     await tester.pumpAndSettle();
     expect(find.text('Export'), findsNothing);
@@ -215,7 +270,12 @@ void main() {
 
     final pl = c.liked;
     c.setLiked('$root/Nina Simone/Pastel Blues/01 - Be My Husband.flac', true);
-    await tester.pumpWidget(MaterialApp(theme: theme(), home: PlaylistScreen(c: c, pl: pl)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: PlaylistScreen(c: c, pl: pl),
+      ),
+    );
     await tester.tap(find.byTooltip('More for Liked songs'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
@@ -223,8 +283,11 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
-    expect(shared, '#EXTM3U\n#PLAYLIST:Liked songs\n#EXTINF:183,Nina Simone - Be My Husband\n'
-        'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n');
+    expect(
+      shared,
+      '#EXTM3U\n#PLAYLIST:Liked songs\n#EXTINF:183,Nina Simone - Be My Husband\n'
+      'Nina Simone/Pastel Blues/01 - Be My Husband.flac\n',
+    );
     expect(File('${dir.path}/export/Liked songs.m3u8').existsSync(), isTrue);
   });
 }

@@ -21,15 +21,24 @@ Future<(HttpServer, List<Map<String, Object?>>)> deck() async {
     if (req.headers.value('authorization') != 'Bearer tok') {
       res.statusCode = 401;
     } else if (req.uri.path == '/phone/albums') {
-      res.write(jsonEncode({
-        'albums': [
-          {
-            'id': 'p1', 'artist': 'Nina Simone', 'title': 'Pastel Blues', 'dir': 'Nina Simone/Pastel Blues',
-            'files': [for (final s in songs) {'path': s, 'size': 100}],
-            'tracks': [for (final s in songs) {'path': s, 'title': p.basenameWithoutExtension(s), 'dur': 200}],
-          },
-        ],
-      }));
+      res.write(
+        jsonEncode({
+          'albums': [
+            {
+              'id': 'p1',
+              'artist': 'Nina Simone',
+              'title': 'Pastel Blues',
+              'dir': 'Nina Simone/Pastel Blues',
+              'files': [
+                for (final s in songs) {'path': s, 'size': 100},
+              ],
+              'tracks': [
+                for (final s in songs) {'path': s, 'title': p.basenameWithoutExtension(s), 'dur': 200},
+              ],
+            },
+          ],
+        }),
+      );
     } else if (req.uri.path == '/phone/remote') {
       if (req.method == 'POST') {
         final body = jsonDecode(await utf8.decodeStream(req)) as Map<String, Object?>;
@@ -54,11 +63,21 @@ Future<(HttpServer, List<Map<String, Object?>>)> deck() async {
             return res.close();
         }
       }
-      res.write(jsonEncode({
-        'state': state, 'index': index, 'elapsed': elapsed, 'duration': 200, 'volume': volume,
-        'album': queue.isEmpty ? null : queue[index]['album'], 'path': queue.isEmpty ? null : queue[index]['path'],
-        'title': '', 'artist': '', 'album_title': '', 'queue': queue,
-      }));
+      res.write(
+        jsonEncode({
+          'state': state,
+          'index': index,
+          'elapsed': elapsed,
+          'duration': 200,
+          'volume': volume,
+          'album': queue.isEmpty ? null : queue[index]['album'],
+          'path': queue.isEmpty ? null : queue[index]['path'],
+          'title': '',
+          'artist': '',
+          'album_title': '',
+          'queue': queue,
+        }),
+      );
     } else {
       res.statusCode = 404;
     }
@@ -85,20 +104,26 @@ void main() {
     expect(named.map((x) => x.path), songs);
     expect(named.every((x) => x.album == 'p1'), isTrue);
     expect(s.pathOf('pi', 'p1', songs[1]), a.tracks[1].path);
-    expect(s.songOn('other', a.tracks[0].path), isNull);         // another deck's songs aren't this one's
+    expect(s.songOn('other', a.tracks[0].path), isNull); // another deck's songs aren't this one's
 
     final r = DeckRemote(s, 'pi');
     addTearDown(r.dispose);
     await r.queue(named, 1, position: 30);
     expect(r.error, isNull);
-    expect(asked.last, {'do': 'queue', 'at': 1, 'position': 30.0,
-      'songs': [for (final x in named) {'album': 'p1', 'path': x.path}]});
+    expect(asked.last, {
+      'do': 'queue',
+      'at': 1,
+      'position': 30.0,
+      'songs': [
+        for (final x in named) {'album': 'p1', 'path': x.path},
+      ],
+    });
     expect(r.state!.playing, isTrue);
     expect(r.state!.index, 1);
     expect([for (final q in r.state!.queue) s.pathOf('pi', q.album!, q.path!)], [for (final t in a.tracks) t.path]);
     expect(r.elapsed, greaterThanOrEqualTo(30));
 
-    final pausing = r.toggle();            // shown at once, the queue kept (owner, 2026-11-25: pausing emptied it)
+    final pausing = r.toggle(); // shown at once, the queue kept
     expect(r.state!.playing, isFalse);
     expect(r.state!.queue, hasLength(a.tracks.length));
     await pausing;
@@ -137,7 +162,7 @@ void main() {
     await server.close(force: true);
     await r.readNow();
     await r.readNow();
-    expect(r.error, isNull, reason: 'two in a row: a moment\'s hold-up (owner, 2026-12-09)');
+    expect(r.error, isNull, reason: 'two in a row: a moment\'s hold-up');
     await r.readNow();
     expect(r.error, contains('off, or not on this Wi-Fi'));
   });

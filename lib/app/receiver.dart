@@ -16,7 +16,6 @@ import 'package:path_provider/path_provider.dart';
 import '../library/connections.dart';
 import '../library/library.dart';
 import '../sync/receive.dart';
-import '../sync/send.dart';
 import '../sync/stream.dart';
 import '../sync/sync.dart';
 import 'collection.dart';
@@ -26,38 +25,33 @@ const receiveFolder = 'From flacmn';
 class Receiver extends ChangeNotifier {
   Receiver(this.c, {this.support});
   final Collection c;
-  final String? support;                  // where the app keeps its own files; null for Application Support
+  final String? support; // where the app keeps its own files; null for Application Support
 
-  List<Computer> _found = [];             // over Bonjour
-  List<Computer> _typed = [];             // added by typing their address (kept in computers.json)
+  List<Computer> _found = []; // over Bonjour
+  List<Computer> _typed = []; // added by typing their address (kept in computers.json)
   Computer? connected;
   List<OfferedAlbum> albums = [];
-  final have = <String, int>{};           // album id -> bytes on the phone
-  bool busy = false;                      // copying
+  final have = <String, int>{}; // album id -> bytes on the phone
+  bool busy = false; // copying
   String? error;
+
   /// How many Receive screens are open: they say [error] themselves, so no note says it over them.
   int watched = 0;
   SyncClient? _client;
   StreamSubscription<Object?>? _sub;
   bool _stop = false, _disposed = false;
-  Timer? _away;                           // reading the players Bonjour hasn't found, after a moment
-  // Whether each address answered the last time it was tried ('host:port'), every [probeEvery] while looking
-  // (owner, 2026-12-04: "make sure when a deck is disconnected it doesn't still show as on this wifi": Bonjour keeps
-  // a deck switched off or pulled from the network for up to its records' life, about an hour, and an address typed
-  // in shows whether or not anything is there)
-  // (tried again every [probeEvery] by the screens that list them, while they're open)
+  Timer? _away; // reading the players Bonjour hasn't found, after a moment
+  // Whether each address answered when it was last tried ('host:port'), every [probeEvery] by the screens that
+  // list them while they're open. Bonjour keeps a deck that is switched off or off the network for up to an hour, and
+  // an address typed in shows whether or not anything is there.
   final _answers = <String, bool>{};
   bool _probeRunning = false;
   static const probeEvery = Duration(seconds: 10), probeWait = Duration(seconds: 2);
-  final _picked = <String>{};             // computers picked up by themselves this session
-  ({int bytes, DateTime at})? _start;     // where this copy began, for the time left
-  String? downloading;                    // the folder of the album on flacmn deck being downloaded
-  ({String dir, String message})? downloadFailed;   // why the last download stopped, shown on its album's page
-  double downloaded = 0;                  // how much of it, 0 to 1
-  String? sending;                        // the folder of the album being sent to flacmn deck
-  double sent = 0;                        // how much of it, 0 to 1
-  ({String dir, bool ok, String message})? sendResult;   // how the last send ended, shown on its album's page
-  bool _stopSend = false;
+  final _picked = <String>{}; // computers picked up by themselves this session
+  ({int bytes, DateTime at})? _start; // where this copy began, for the time left
+  String? downloading; // the folder of the album on flacmn deck being downloaded
+  ({String dir, String message})? downloadFailed; // why the last download stopped, shown on its album's page
+  double downloaded = 0; // how much of it, 0 to 1
 
   String get into => p.join(c.docs, receiveFolder);
 
@@ -67,15 +61,18 @@ class Receiver extends ChangeNotifier {
 
   /// The computers to offer: those Bonjour finds, then those added by address (unless Bonjour found it too).
   List<Computer> get computers => [
-        ..._found,
-        ..._typed.where((t) => !_found.any((f) => f.host == t.host && f.port == t.port)),
-      ];
+    ..._found,
+    ..._typed.where((t) => !_found.any((f) => f.host == t.host && f.port == t.port)),
+  ];
 
-  /// What [computers] has that answered at its address the last time it was tried: the computers and decks on this
+  /// What [computers] has that answered at its address when it was last tried: the computers and decks on this
   /// Wi-Fi now. One not tried yet isn't in it.
-  List<Computer> get onWifi => [for (final k in computers) if (answers(k)) k];
+  List<Computer> get onWifi => [
+    for (final k in computers)
+      if (answers(k)) k,
+  ];
 
-  /// Whether [k] answered at its address the last time it was tried (false when it hasn't been tried yet).
+  /// Whether [k] answered at its address when it was last tried (false when it hasn't been tried yet).
   bool answers(Computer k) => _answers['${k.host}:${k.port}'] ?? false;
 
   /// Try each computer found or typed in, and each paired deck at its home address: a connection that opens within
@@ -85,7 +82,8 @@ class Receiver extends ChangeNotifier {
     _probeRunning = true;
     try {
       final all = {
-        for (final k in [...computers, ...?c.streamer?.players]) if (k.host.isNotEmpty) '${k.host}:${k.port}': k,
+        for (final k in [...computers, ...?c.streamer?.players])
+          if (k.host.isNotEmpty) '${k.host}:${k.port}': k,
       };
       final results = await Future.wait([
         for (final e in all.entries)
@@ -136,18 +134,21 @@ class Receiver extends ChangeNotifier {
       unawaited(probe());
     });
     unawaited(_readPaired());
-    _sub ??= c.audio.computers().listen((list) {
-      _found = [for (final m in list) Computer.fromMap(m)]..sort((a, b) => a.name.compareTo(b.name));
-      for (final k in _found) {
-        c.streamer?.seen(k);              // a player's address may have changed
-      }
-      _notify();
-      unawaited(probe());                 // shown once it answers, not on Bonjour's word alone
-      _pickUp();
-    }, onError: (Object e) {
-      error = 'Couldn\'t look for computers: ${reasonOf(e)}';
-      _notify();
-    });
+    _sub ??= c.audio.computers().listen(
+      (list) {
+        _found = [for (final m in list) Computer.fromMap(m)]..sort((a, b) => a.name.compareTo(b.name));
+        for (final k in _found) {
+          c.streamer?.seen(k); // a player's address may have changed
+        }
+        _notify();
+        unawaited(probe()); // shown once it answers, not on Bonjour's word alone
+        _pickUp();
+      },
+      onError: (Object e) {
+        error = 'Couldn\'t look for computers: ${reasonOf(e)}';
+        _notify();
+      },
+    );
   }
 
   /// A computer this phone is paired with, seen on the Wi-Fi: connect, keep in step, and copy what it offers. Once a
@@ -173,10 +174,9 @@ class Receiver extends ChangeNotifier {
     }
   }
 
-  /// How often a paired computer is asked whether it has sent anything new, while the app is open (owner,
-  /// 2026-12-09: "Don't add a receive from phone button just send it automatically"): what's sent from Send Music ›
-  /// Phone on the computer arrives by itself. Timers don't run while iOS has the app suspended.
-  static var autoEvery = const Duration(seconds: 15);
+  /// How often a paired computer is asked whether it has sent anything new, while the app is open: what's sent from Send
+  /// Music › Phone on the computer arrives by itself. Timers don't run while iOS has the app suspended.
+  static var autoEvery = const Duration(seconds: 5); // albums go one by one, so often
   Timer? _auto;
   bool _autoRunning = false;
 
@@ -191,8 +191,8 @@ class Receiver extends ChangeNotifier {
     _autoRunning = true;
     try {
       if (connected != null) {
-        if (player) return;               // a Deck's albums are streamed, not copied
-        // a computer that didn't answer isn't copied from: the copy would fail, and say so (owner, 2026-12-09)
+        if (player) return; // a Deck's albums are streamed, not copied
+        // a computer that didn't answer isn't copied from: the copy would fail, and say so
         if (!await refresh(quiet: true)) return;
         if (error == null && connected != null && remaining > 0 && !busy) await receiveAll();
         return;
@@ -205,7 +205,7 @@ class Receiver extends ChangeNotifier {
           await connect(k);
           if (remaining > 0 && !player) await receiveAll();
         } on SyncException {
-          error = null;                   // not now: the Receive screen says why when it's opened
+          error = null; // not now: the Receive screen says why when it's opened
           _notify();
         }
         return;
@@ -241,10 +241,10 @@ class Receiver extends ChangeNotifier {
       _customTags(client);
       // flacmn deck: its albums join the library, and it's kept even with none (its drive out), to send albums to;
       // told from a computer by what its /phone/info says, not by its albums
-      final info = await client.info() ?? client.pairedInfo;    // desktop flacmn has none: null
+      final info = await client.info() ?? client.pairedInfo; // desktop flacmn has none: null
       if (isDeckInfo(info) || albums.any((a) => a.tracks.isNotEmpty)) {
         c.streamer?.remember(k, albums, deck: true);
-        c.streamer?.learn(k.id, info);    // and how to reach it from outside, and whether it takes albums
+        c.streamer?.learn(k.id, info); // and how to reach it from outside, and whether it takes albums
         unawaited(c.rescan());
       }
     } on SyncException catch (e) {
@@ -254,7 +254,7 @@ class Receiver extends ChangeNotifier {
       throw SyncException(unreachable(k));
     }
     if (connected?.id != k.id) {
-      library = null;                     // another computer's library
+      library = null; // another computer's library
       libraryOlder = false;
       _covers.clear();
     }
@@ -272,10 +272,9 @@ class Receiver extends ChangeNotifier {
   /// A flacmn deck's albums leave the library and the songs kept for streaming are deleted (albums downloaded from it
   /// stay: they're the phone's own).
   ///
-  /// Owner, 2026-11-09: "can't remove flacmn player from connected devices". A deck found over Bonjour stayed in the
-  /// list after Forget (it's still on the Wi-Fi), looking as if nothing happened; one kept under another id (found by
-  /// its address, then over Bonjour) kept its albums; a read of its albums under way put it back once it answered;
-  /// and a deck connected to on Receive, or not on this Wi-Fi, had no Forget at all.
+  /// A deck found over Bonjour stays in the list after Forget (it's still on the Wi-Fi). One kept under another id
+  /// (found by its address, then over Bonjour) has its albums removed too, and a read of its albums under way mustn't
+  /// put it back once it answers.
   Future<void> forget(Computer k) async {
     final pairings = await _pairings(), player = c.streamer?.playerFor(k);
     if (player != null) {
@@ -292,7 +291,7 @@ class Receiver extends ChangeNotifier {
     pairings.save(k.id, null);
     if (player != null) pairings.save(player.id, null);
     for (final t in tokens) {
-      pairings.forgetToken(t);            // also kept under the computer's own id, from its pairing answer
+      pairings.forgetToken(t); // also kept under the computer's own id, from its pairing answer
     }
     _typed = (await _typedFile()).read();
     final ids = {k.id, ?player?.id};
@@ -306,14 +305,14 @@ class Receiver extends ChangeNotifier {
       error = null;
     }
     if (player != null) {
-      await c.deckForgotten(player.id);   // playing on it: back to this phone first
+      await c.deckForgotten(player.id); // playing on it: back to this phone first
       c.streamer!.forget(player.id);
       await c.rescan();
     }
     await _readPaired();
   }
 
-  final _paired = <String>{};             // the ids paired with, as last read
+  final _paired = <String>{}; // the ids paired with, as last read
 
   /// Whether this phone is paired with [k] (or added it by address): it can be forgotten.
   bool paired(Computer k) => k.typed || _paired.contains(k.id) || c.streamer?.playerFor(k) != null;
@@ -343,7 +342,9 @@ class Receiver extends ChangeNotifier {
   /// Read every flacmn deck's albums again (the app coming back to the front, a pull to refresh): albums added to
   /// its drive since show up.
   Future<void> readPlayers() async {
-    await Future.wait([for (final k in [...?c.streamer?.players]) readPlayer(k)]);
+    await Future.wait([
+      for (final k in [...?c.streamer?.players]) readPlayer(k),
+    ]);
   }
 
   /// Read a paired flacmn deck's albums again (it may have new ones), and what it says about reaching it from
@@ -353,7 +354,7 @@ class Receiver extends ChangeNotifier {
     if (s == null) return;
     try {
       final (albums, info) = await s.reach(k.id, (client) async => (await client.albums(), await client.info()));
-      if (!s.isPlayer(k.id)) return;      // forgotten while it was read
+      if (!s.isPlayer(k.id)) return; // forgotten while it was read
       final known = s.players.firstWhere((x) => x.id == k.id, orElse: () => k);
       s.remember(known, albums, deck: true);
       s.learn(k.id, info);
@@ -379,7 +380,10 @@ class Receiver extends ChangeNotifier {
       if (sent.plays.isNotEmpty && await s.reach(id, (client) => client.plays(sent.plays)) != null) {
         marks.setPlays(key, sent.newest);
       }
-      final theirs = await s.reach(id, (client) => client.playlists(playlistsToSend(c.playlists, c.deletedPlaylists, root, key)));
+      final theirs = await s.reach(
+        id,
+        (client) => client.playlists(playlistsToSend(c.playlists, c.deletedPlaylists, root, key)),
+      );
       if (theirs != null) {
         applyPlaylists(c.playlists, theirs, root, key);
         c.deletedPlaylists.removeWhere((d) => d.computer == key);
@@ -426,11 +430,19 @@ class Receiver extends ChangeNotifier {
       await s.copyCached(a.dir, p.join(into, rel));
       // the way streaming reaches the player (at home, else from outside, the way that worked last first): its
       // home address alone failed whenever the songs were coming the other way
-      await s.reach(src.computer.id, (client) => client.download(src.album, into, cancelled: () => _disposed,
+      await s.reach(
+        src.computer.id,
+        (client) => client.download(
+          src.album,
+          into,
+          cancelled: () => _disposed,
           progress: (done, total) {
             downloaded = total == 0 ? 1 : done / total;
             _notify();
-          }), stopped: () => _disposed);
+          },
+        ),
+        stopped: () => _disposed,
+      );
     } on SyncException catch (e) {
       if (!_disposed && !e.stopped) downloadFailed = (dir: a.dir, message: e.message);
     } on Exception catch (e) {
@@ -443,66 +455,10 @@ class Receiver extends ChangeNotifier {
     }
   }
 
-  /// The paired flacmn decks that take albums onto their SD card (their info has `receive`), as they last said.
-  List<Computer> get decksTakingAlbums => [
-        for (final k in [...?c.streamer?.players])
-          if (c.streamer!.receives(k.id)) k,
-      ];
-
-  /// Send album [a], on the phone, to flacmn deck [deck]'s SD card (flacmn-pi docs/receive-albums.md): its files one
-  /// at a time, those the deck has already skipped, then "done", so the deck reads it in. At home only. Progress in
-  /// [sent], and how it ended in [sendResult], for its album's page.
-  Future<void> sendToDeck(Album a, Computer deck) async {
-    if (sending != null || a.player.isNotEmpty) return;
-    sending = a.dir;
-    sent = 0;
-    sendResult = null;
-    _stopSend = false;
-    _notify();
-    await c.audio.keepAwake(true);
-    final client = SyncClient(deck, token: (await _pairings()).token(deck.id), http: c.streamer?.http?.call(),
-        connect: const Duration(seconds: 5));
-    try {
-      if (c.streamer?.offers(deck.id, a.artist, a.title) ?? false) {
-        throw SyncException('${shownName(deck.name)} has ${a.title} already.');
-      }
-      final info = await client.info();
-      final receive = info?['receive'];
-      if (receive is! Map) throw SyncException('${shownName(deck.name)} doesn\'t take albums yet: it needs updating.');
-      final files = albumFiles(a.dir, [for (final t in a.tracks) t.path]);
-      final size = files.fold(0, (n, f) => n + f.$2.lengthSync());
-      final free = (receive['free'] as num?)?.toInt();
-      if (free != null && size > free) {
-        throw SyncException('Not enough room on ${shownName(deck.name)}: ${(free / 1e9).toStringAsFixed(1)} GB free, '
-            '${(size / 1e9).toStringAsFixed(1)} GB to send.');
-      }
-      await sendAlbum(client, deckAlbum(a.artist, a.title), files, cancelled: () => _stopSend || _disposed,
-          progress: (done, total) {
-            sent = total == 0 ? 1 : done / total;
-            _notify();
-          });
-      sendResult = (dir: a.dir, ok: true, message: 'Sent to ${shownName(deck.name)}');
-      unawaited(readPlayer(deck));        // the deck lists it now
-    } on SyncException catch (e) {
-      if (!e.stopped && !_disposed) sendResult = (dir: a.dir, ok: false, message: e.message);
-    } on Exception {
-      if (!_disposed) {
-        sendResult = (dir: a.dir, ok: false, message: 'Couldn\'t reach ${shownName(deck.name)}. Sending needs the Deck\'s Wi-Fi.');
-      }
-    } finally {
-      client.close();
-      sending = null;
-      await c.audio.keepAwake(false);
-      _notify();
-    }
-  }
-
-  void stopSending() => _stopSend = true;
-
   /// Ask the connected computer again what it offers (albums picked there after the phone connected). A lost pairing
   /// goes back to the list of computers, so tapping it asks for a new code.
   /// [quiet] (the app back at the front, the check for new albums): a computer that doesn't answer isn't said; the
-  /// Receive screen says it when it's opened (owner, 2026-12-09: "Couldn't reach deck popping up periodically").
+  /// Receive screen says it when it's opened.
   /// Returns whether the computer answered.
   Future<bool> refresh({bool quiet = false}) async {
     final client = _client;
@@ -530,14 +486,13 @@ class Receiver extends ChangeNotifier {
       return false;
     }
     _counted();
-    // and keep in step: likes, plays and playlists made since the last copy went nowhere until the next receive
-    // (a tester, release 2026-12 test, T1)
+    // and keep in step: likes, plays and playlists made since the last copy would wait for the next receive
     if (error == null && connected != null && !busy) await sync();
     return true;
   }
 
   /// The computer's custom tag categories, and each album here's choices, kept as they are there now: a tag chosen
-  /// in Edit tags on the computer reaches the phone without the album being sent again (owner, 2026-12-09).
+  /// in Edit tags on the computer reaches the phone without the album being sent again.
   void _customTags(SyncClient client) {
     final tags = client.customTags;
     if (tags == null || c.docs.isEmpty) return;
@@ -558,7 +513,7 @@ class Receiver extends ChangeNotifier {
   bool cut = false;
 
   /// The app is back at the front: a copy that was cut off carries on where it stopped (its `.part` files resume with
-  /// Range), as its words said it would (audit 2026-12-03: "resumes next time", and it didn't, that session).
+  /// Range), as its words say.
   Future<void> resume() async {
     if (!cut || busy || _receiving || _client == null || connected == null) return;
     cut = false;
@@ -569,11 +524,12 @@ class Receiver extends ChangeNotifier {
   Future<void> receiveAll() async {
     final client = _client;
     if (client == null || busy || _receiving) return;
-    if (c.docs.isEmpty) {                 // the folders haven't been read yet
+    if (c.docs.isEmpty) {
+      // the folders haven't been read yet
       error = 'Library still loading. Try again.';
       return _notify();
     }
-    _receiving = true;                    // from here: a second call while the list is read would copy alongside
+    _receiving = true; // from here: a second call while the list is read would copy alongside
     try {
       await _receiveAll(client);
     } finally {
@@ -584,7 +540,7 @@ class Receiver extends ChangeNotifier {
   bool _receiving = false;
 
   Future<void> _receiveAll(SyncClient client) async {
-    await refresh();                      // the latest list: albums may have been picked since connecting
+    await refresh(); // the latest list: albums may have been picked since connecting
     if (connected == null || error != null) return;
     busy = true;
     _stop = false;
@@ -592,28 +548,46 @@ class Receiver extends ChangeNotifier {
     cut = false;
     _notify();
     await c.audio.keepAwake(true);
-    await c.holdBackground('receive', true);   // leaving the app mid-copy: iOS's ~30 s to finish, or to cut cleanly
+    await c.holdBackground('receive', true); // leaving the app mid-copy: iOS's ~30 s to finish, or to cut cleanly
     try {
-      // on iOS every file still to come goes to the background downloader first, so the whole copy carries on with
-      // the app suspended; the albums are then waited for one by one as before
-      if (SyncClient.background case final bg?) {
-        await bg.queue([for (final a in albums) if ((have[a.id] ?? 0) < a.size) ...client.jobs(a, into)],
-            label: client.computer.name);
-      }
+      // on iOS the album copying and the next one go to the background downloader, so they carry on with the app
+      // suspended. Not every album at once: iOS fetched them all side by side, so an album's dots stood still and
+      // then several albums arrived together
+      final todo = [
+        for (final a in albums)
+          if ((have[a.id] ?? 0) < a.size) a,
+      ];
       for (final a in albums) {
         if ((have[a.id] ?? 0) >= a.size) {
-          SyncClient.labelled(a, into);   // here already: the computer may know more about it since
+          SyncClient.labelled(a, into); // here already: the computer may know more about it since
           continue;
         }
-        await client.download(a, into, cancelled: () => _stop || _disposed, progress: (done, _) {
-          have[a.id] = done;
-          _notify();
-        });
+        if (SyncClient.background case final bg?) {
+          final i = todo.indexOf(a);
+          if (i >= 0 && i + 1 < todo.length) {
+            await bg.queue(client.jobs(todo[i + 1], into), label: client.computer.name);
+          }
+        }
+        try {
+          await client.download(
+            a,
+            into,
+            cancelled: () => _stop || _disposed,
+            progress: (done, _) {
+              have[a.id] = done;
+              _notify();
+            },
+          );
+        } on SyncException catch (e) {
+          // 410: Stop on the computer took this album back; its part comes off at the sync below, the rest go on
+          if (e.status != 410) rethrow;
+          have.remove(a.id);
+        }
       }
     } on SyncException catch (e) {
       if (!_disposed) error = e.message;
       cut = !e.stopped && !e.unpaired;
-      if (!cut) await SyncClient.background?.cancelAll();   // stopped: nothing goes on behind
+      if (!cut) await SyncClient.background?.cancelAll(); // stopped: nothing goes on behind
     } on Exception catch (e) {
       if (!_disposed) error = 'Cut off: ${reasonOf(e)}. Resumes when flacmn is open.';
       cut = true;
@@ -623,7 +597,7 @@ class Receiver extends ChangeNotifier {
       await c.audio.keepAwake(false);
       await c.holdBackground('receive', false);
       _notify();
-      await c.rescan();                   // show what arrived, even after a stop
+      await c.rescan(); // show what arrived, even after a stop
     }
     if (!_disposed) await sync();
   }
@@ -679,16 +653,17 @@ class Receiver extends ChangeNotifier {
 
   void stop() => _stop = true;
 
-  // ---- choosing albums on the phone (docs/receive-from-desktop.md, "Choosing albums on the phone", 2026-12-04)
+  // ---- choosing albums on the phone (docs/receive-from-desktop.md, "Choosing albums on the phone")
 
   /// The connected computer's library as last read ([readLibrary]); null before, or from a computer without it.
   List<LibraryAlbum>? library;
-  bool libraryOlder = false;              // the computer answered 404: it needs updating for this
+  bool libraryOlder = false; // the computer answered 404: it needs updating for this
   bool readingLibrary = false;
+
   /// "Getting 3 albums ready" while the computer converts what was asked for, before the copy starts.
   String? getting;
   final _covers = <String, Future<List<int>?>>{};
-  static var wantPoll = const Duration(seconds: 3), wantWait = const Duration(minutes: 30);   // shorter in tests
+  static var wantPoll = const Duration(seconds: 3), wantWait = const Duration(minutes: 30); // shorter in tests
 
   /// Whether the connected computer can be asked for albums: desktop flacmn, not a deck.
   bool get canChoose => _client != null && connected != null && !player;
@@ -744,8 +719,19 @@ class Receiver extends ChangeNotifier {
       }
       library = [
         for (final a in library ?? const <LibraryAlbum>[])
-          ids.contains(a.id) ? LibraryAlbum(id: a.id, title: a.title, artist: a.artist, year: a.year,
-              quality: a.quality, size: a.size, cover: a.cover, onPhone: true, mixed: a.mixed) : a,
+          ids.contains(a.id)
+              ? LibraryAlbum(
+                  id: a.id,
+                  title: a.title,
+                  artist: a.artist,
+                  year: a.year,
+                  quality: a.quality,
+                  size: a.size,
+                  cover: a.cover,
+                  onPhone: true,
+                  mixed: a.mixed,
+                )
+              : a,
       ];
     } on SyncException catch (e) {
       error = e.message;
@@ -761,7 +747,7 @@ class Receiver extends ChangeNotifier {
   /// Take a received album off the phone (Settings › Storage): its folder in From flacmn is deleted, and the
   /// computers it came from are told, so they don't send it again.
   Future<void> removeFromPhone(String albumDir) async {
-    if (!p.isWithin(into, albumDir)) return;           // only the app's own received albums
+    if (!p.isWithin(into, albumDir)) return; // only the app's own received albums
     final rel = p.split(p.relative(albumDir, from: into)).join('/');
     removeAlbums(into, [rel]);
     SyncMarks(p.join(await _supportDir(), 'synced.json')).addRemoved(rel);
@@ -831,5 +817,6 @@ class SyncMarks {
 
 /// What to say when a computer doesn't answer: most often the Wi-Fi keeps devices apart (a university or office
 /// network), not that flacmn is off.
-String unreachable(Computer k) => 'Couldn\'t reach ${k.typed ? k.address : shownName(k.name)}. Open Send Music › Phone in '
+String unreachable(Computer k) =>
+    'Couldn\'t reach ${k.typed ? k.address : shownName(k.name)}. Open Send Music › Phone in '
     'flacmn on your computer, or use home Wi-Fi or a hotspot.';

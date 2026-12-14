@@ -1,6 +1,5 @@
-// The owner's testing list of 2026-12-09: albums sent from the computer arrive by themselves ("Don't add a receive
-// from phone button just send it automatically"), a computer out of reach isn't said every time the app is opened
-// ("Couldn't reach deck popping up periodically"), and custom tags reach the phone as Albums' filters
+// Albums sent from the computer arrive by themselves, a computer out of reach isn't said every time the app is opened,
+// and custom tags reach the phone as Albums' filters
 // (docs/receive-from-desktop.md, "Custom tags").
 import 'dart:convert';
 import 'dart:io';
@@ -18,7 +17,7 @@ import 'receive_test.dart' show Desk, desktop;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  HttpOverrides.global = null;            // real connections, to the stand-in desktop
+  HttpOverrides.global = null; // real connections, to the stand-in desktop
   late Directory tmp;
   late String docs, support;
   setUp(() {
@@ -26,15 +25,22 @@ void main() {
     docs = p.join(tmp.path, 'Documents');
     support = p.join(tmp.path, 'Support');
     write(p.join(docs, 'Mine', 'Own', '01.flac'), flacBytes(tags: {'ALBUM': 'Own', 'ARTIST': 'Me', 'TITLE': 'One'}));
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async =>
-            call.method == 'folders' ? [docs] : call.method == 'deviceName' ? 'iPhone' : null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flacmn_audio'),
+      (call) async => call.method == 'folders'
+          ? [docs]
+          : call.method == 'deviceName'
+          ? 'iPhone'
+          : null,
+    );
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
   Future<(Collection, Desk, HttpServer)> connected({Desk? desk}) async {
     final d = desk ?? Desk();
-    final server = await desktop({'01.flac': [1, 2, 3, 4]}, desk: d);
+    final server = await desktop({
+      '01.flac': [1, 2, 3, 4],
+    }, desk: d);
     addTearDown(() => server.close(force: true));
     Pairings(p.join(support, 'pairings.json')).save('mac', 'tok');
     final c = Collection(support: support);
@@ -53,8 +59,15 @@ void main() {
     expect(File(p.join(received('Nina Simone/Pastel Blues'), '01.flac')).readAsBytesSync(), [1, 2, 3, 4]);
     expect(r.remaining, 0);
     desk.albums = [
-      {'id': 'w1', 'artist': 'Nina Simone', 'title': 'Baltimore', 'dir': 'Nina Simone/Baltimore',
-        'files': [{'path': '01.flac', 'size': 3}]},
+      {
+        'id': 'w1',
+        'artist': 'Nina Simone',
+        'title': 'Baltimore',
+        'dir': 'Nina Simone/Baltimore',
+        'files': [
+          {'path': '01.flac', 'size': 3},
+        ],
+      },
     ];
     await r.autoReceive();
     expect(File(p.join(received('Nina Simone/Baltimore'), '01.flac')).readAsBytesSync(), [1, 2, 3]);
@@ -68,15 +81,23 @@ void main() {
     expect(c.receiver.error, isNull);
     await c.receiver.autoReceive();
     expect(c.receiver.error, isNull);
-    await c.receiver.refresh();            // asked for on the Receive screen: said there
+    await c.receiver.refresh(); // asked for on the Receive screen: said there
     expect(c.receiver.error, contains('Couldn\'t reach'));
   });
 
   test('custom tags: the categories kept, each album\'s choice beside it, listed once switched on', () async {
     final desk = Desk()
       ..customTags = [
-        {'name': 'BPM', 'key': 'BPM', 'options': ['Under 90', '90-120', 'Over 120']},
-        {'name': 'Mood', 'key': 'MOOD', 'options': ['Calm', 'Bright']},
+        {
+          'name': 'BPM',
+          'key': 'BPM',
+          'options': ['Under 90', '90-120', 'Over 120'],
+        },
+        {
+          'name': 'Mood',
+          'key': 'MOOD',
+          'options': ['Calm', 'Bright'],
+        },
       ]
       ..custom = {'BPM': '90-120'};
     final (c, _, _) = await connected(desk: desk);
@@ -111,10 +132,22 @@ void main() {
   });
 
   test('an album\'s choices are read and written with its other labels', () {
-    final l = AlbumLabel.fromOffer({'custom': {'bpm': ' Fast ', 'MOOD': ''}})!;
+    final l = AlbumLabel.fromOffer({
+      'custom': {'bpm': ' Fast ', 'MOOD': ''},
+    })!;
     expect(l.custom, {'BPM': 'Fast'});
     expect(AlbumLabel.fromOffer(jsonDecode(jsonEncode(l.toOffer())) as Map)!.custom, {'BPM': 'Fast'});
     expect(AlbumLabel.fromOffer({'custom': <String, String>{}}), isNull);
-    expect(CustomTag.list([{'name': 'Mood', 'options': ['Calm', '']}, {'name': ''}, 'x']).single.key, 'MOOD');
+    expect(
+      CustomTag.list([
+        {
+          'name': 'Mood',
+          'options': ['Calm', ''],
+        },
+        {'name': ''},
+        'x',
+      ]).single.key,
+      'MOOD',
+    );
   });
 }

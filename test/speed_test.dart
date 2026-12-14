@@ -39,8 +39,32 @@ T timed<T>(String what, T Function() f, {int runs = 1}) {
   return out;
 }
 
-const _words = ['Blue', 'The', 'Night', 'Abbey', 'Road', 'Élan', 'Björk', 'Sky', 'Love', 'Train', 'Kind', 'of',
-    'River', 'Song', 'Hymn', 'Dream', 'Café', 'Moon', 'Paper', '2', '10', 'Live', 'Suite', 'No.'];
+const _words = [
+  'Blue',
+  'The',
+  'Night',
+  'Abbey',
+  'Road',
+  'Élan',
+  'Björk',
+  'Sky',
+  'Love',
+  'Train',
+  'Kind',
+  'of',
+  'River',
+  'Song',
+  'Hymn',
+  'Dream',
+  'Café',
+  'Moon',
+  'Paper',
+  '2',
+  '10',
+  'Live',
+  'Suite',
+  'No.',
+];
 
 /// [albums] albums by [albums] ~/ 8 artists, 12 or 13 songs each, with mixed names, accents and numbers.
 List<Album> synthetic(int albums) {
@@ -51,10 +75,20 @@ List<Album> synthetic(int albums) {
     for (var a = 0; a < albums; a++)
       () {
         final artist = artists[r.nextInt(artists.length)], title = '${name(3)} $a', dir = '/m/$artist/$title';
-        return Album(dir: dir, artist: artist, title: title, year: '${1950 + r.nextInt(70)}', quality: 'lossless',
-            fmt: 'FLAC 16/44.1', rate: '~900 kbps', colour: '#5C53A2', size: 1, added: r.nextInt(1 << 30),
-            trace: '#${(r.nextInt(0xFFFFFF)).toRadixString(16).padLeft(6, '0')}',
-            tracks: [for (var t = 0; t < 12 + a % 2; t++) Track('$dir/${t + 1} ${name(2)}.flac', name(3), 200)]);
+        return Album(
+          dir: dir,
+          artist: artist,
+          title: title,
+          year: '${1950 + r.nextInt(70)}',
+          quality: 'lossless',
+          fmt: 'FLAC 16/44.1',
+          rate: '~900 kbps',
+          colour: '#5C53A2',
+          size: 1,
+          added: r.nextInt(1 << 30),
+          trace: '#${(r.nextInt(0xFFFFFF)).toRadixString(16).padLeft(6, '0')}',
+          tracks: [for (var t = 0; t < 12 + a % 2; t++) Track('$dir/${t + 1} ${name(2)}.flac', name(3), 200)],
+        );
       }(),
   ];
 }
@@ -69,7 +103,7 @@ void main() {
       timed('Library.combine (paths joined)', () => Library.combine([Library('/root', albums)]));
       final order = timed('titleOrder(), first', lib.titleOrder);
       timed('titleOrder(), again (a rebuild)', lib.titleOrder, runs: 20);
-      expect(identical(lib.titleOrder(), lib.titleOrder()), isTrue);       // kept: the library doesn't change
+      expect(identical(lib.titleOrder(), lib.titleOrder()), isTrue); // kept: the library doesn't change
       expect(order.length, albums.length);
       timed('recentlyAdded(5), per build', () => lib.recentlyAdded(5), runs: 20);
       timed('artists(), first', lib.artists);
@@ -91,15 +125,17 @@ void main() {
       expect(identical(first, c.albumsByListening()), isTrue);
       timed('washTrace (nothing playing: paper)', () => c.washTrace, runs: 20);
       c.history.add((path: albums[1999].tracks.first.path, at: DateTime(2026, 11, 2)));
-      expect(c.albumsByListening().any((x) => x.album.dir == albums[1999].dir), isTrue);   // a new play counts
+      expect(c.albumsByListening().any((x) => x.album.dir == albums[1999].dir), isTrue); // a new play counts
     });
   });
 
   group('screens, 2000 albums', () {
     late Collection c;
     setUp(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async => null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flacmn_audio'),
+        (call) async => null,
+      );
       c = Collection()..library = Library('', albums);
       c.history = [for (var i = 0; i < 2000; i++) (path: albums[i % 300].tracks.first.path, at: DateTime(2026))];
     });
@@ -117,22 +153,47 @@ void main() {
     }
 
     testWidgets('Albums, Artists, Home and Search on an engine report', (tester) async {
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: Albums(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Albums(c: c),
+        ),
+      );
       await ticks(tester, 'engine report: Albums open');
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: Artists(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Artists(c: c),
+        ),
+      );
       await ticks(tester, 'engine report: Artists open');
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: Home(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Home(c: c),
+        ),
+      );
       await ticks(tester, 'engine report: Home open');
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: Search(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Search(c: c),
+        ),
+      );
       await tester.enterText(find.byType(TextField), 'beat');
       await ticks(tester, 'engine report: Search with results open');
     });
 
     testWidgets('the small live scope repaints itself, not its row\'s wash', (tester) async {
-      final top = c.library.albums[c.library.titleOrder().first];      // the first row in Albums
+      final top = c.library.albums[c.library.titleOrder().first]; // the first row in Albums
       c.queue = [top.tracks.first.path];
       c.engine = const EngineState(index: 0, playing: true, duration: 200);
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: Albums(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: Albums(c: c),
+        ),
+      );
       await tester.pump();
       final before = watercolorPaints;
       for (var i = 0; i < 30; i++) {
@@ -140,13 +201,18 @@ void main() {
       }
       final per = (watercolorPaints - before) / 30;
       if (bench) print('BENCH ${'washes painted per frame, scope running'.padRight(56)} $per');
-      expect(per, lessThan(1));           // the scope's frames don't repaint the washes around it
+      expect(per, lessThan(1)); // the scope's frames don't repaint the washes around it
     });
 
     testWidgets('Now playing\'s scrubber repaints itself, not the page\'s wash', (tester) async {
       c.queue = [albums[0].tracks.first.path];
       c.engine = const EngineState(index: 0, playing: true, position: 20, duration: 200);
-      await tester.pumpWidget(MaterialApp(theme: theme(), home: NowPlaying(c: c)));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme(),
+          home: NowPlaying(c: c),
+        ),
+      );
       await tester.pump();
       final before = watercolorPaints;
       for (var i = 0; i < 30; i++) {
@@ -168,18 +234,20 @@ void main() {
       }
     }
     var inFlight = 0, most = 0;
-    Future<AudioMeta?> other(String path) async {     // the platform's reader: about 5 ms a file
+    Future<AudioMeta?> other(String path) async {
+      // the platform's reader: about 5 ms a file
       most = math.max(most, ++inFlight);
       await Future<void>.delayed(const Duration(milliseconds: 5));
       inFlight--;
       return const AudioMeta(info: AudioInfo(sr: 44100, dur: 200, kbps: 256), tags: {'TITLE': 'x'});
     }
+
     final sw = Stopwatch()..start();
     final lib = await Library.scan(dir.path, other: other);
     report('scan, 20 AAC albums, platform reader 5 ms a file', sw.elapsed);
     expect(lib.albums.length, 20);
     expect(lib.albums.first.fmt, startsWith('AAC'));
-    expect(most, greaterThan(1));                       // asked together
+    expect(most, greaterThan(1)); // asked together
   });
 
   test('signatures are what p.relative gives', () {
@@ -187,20 +255,28 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final adir = p.join(dir.path, 'Artist', 'Album');
     for (final f in ['01 One.flac', 'CD2/02 Two.flac', 'cover.jpg', 'back.png']) {
-      File(p.join(adir, f))..createSync(recursive: true)..writeAsStringSync(f);
+      File(p.join(adir, f))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(f);
     }
     final files = [p.join(adir, '01 One.flac'), p.join(adir, 'CD2', '02 Two.flac')];
     final images = <String, List<String>>{};
     albumDirs(dir.path, images: images);
-    String reference() {                                // the signature as it was worked out before
-      final pics = [for (final f in ['back.png', 'cover.jpg']) p.join(adir, f)];
+    String reference() {
+      // the signature as it was worked out before
+      final pics = [
+        for (final f in ['back.png', 'cover.jpg']) p.join(adir, f),
+      ];
       final buf = StringBuffer();
       for (final path in [...files, ...pics]) {
         final st = File(path).statSync();
-        buf.write('${p.relative(path, from: adir)}\u0000${st.size}\u0000${st.modified.millisecondsSinceEpoch ~/ 1000}\n');
+        buf.write(
+          '${p.relative(path, from: adir)}\u0000${st.size}\u0000${st.modified.millisecondsSinceEpoch ~/ 1000}\n',
+        );
       }
       return sha1.convert(utf8.encode(buf.toString())).toString();
     }
+
     expect(signature(files, adir), reference());
     expect(signature(files, adir, images: images[adir]), reference());
   });
@@ -208,12 +284,22 @@ void main() {
   test('covers kept in memory stay within their budget', () async {
     final dir = Directory.systemTemp.createTempSync('flacmn-speed');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final file = File(p.join(dir.path, 'cover.jpg'))..writeAsBytesSync(Uint8List(1 << 20));     // 1 MB
+    final file = File(p.join(dir.path, 'cover.jpg'))..writeAsBytesSync(Uint8List(1 << 20)); // 1 MB
     final c = Collection();
     final many = [
       for (final a in albums.take(200))
-        Album(dir: a.dir, artist: a.artist, title: a.title, year: a.year, quality: a.quality, fmt: a.fmt,
-            rate: a.rate, colour: a.colour, size: a.size, cover: Cover.file(file.path)),
+        Album(
+          dir: a.dir,
+          artist: a.artist,
+          title: a.title,
+          year: a.year,
+          quality: a.quality,
+          fmt: a.fmt,
+          rate: a.rate,
+          colour: a.colour,
+          size: a.size,
+          cover: Cover.file(file.path),
+        ),
     ];
     for (final a in many) {
       await c.coverBytes(a);
@@ -224,7 +310,7 @@ void main() {
     }
     if (bench) print('BENCH ${'covers kept after showing 200 x 1 MB'.padRight(56)} ${kept >> 20} MB');
     expect(kept, lessThanOrEqualTo(Collection.coverBudget));
-    expect(c.coverNow(many.last), isNotNull);            // the newest are kept
+    expect(c.coverNow(many.last), isNotNull); // the newest are kept
   });
 
   test('scan from disk', () async {
@@ -236,7 +322,7 @@ void main() {
     for (final a in albums.take(n)) {
       final d = Directory(p.join(root, a.artist, a.title))..createSync(recursive: true);
       for (final t in a.tracks) {
-        File(p.join(d.path, p.basename(t.path))).writeAsBytesSync(header);     // a FLAC header: songs that play
+        File(p.join(d.path, p.basename(t.path))).writeAsBytesSync(header); // a FLAC header: songs that play
       }
     }
     final cache = p.join(dir.path, 'cache.json');
@@ -253,6 +339,6 @@ void main() {
     expect(warm.albums.length, n);
     expect(warm.changed, 0);
     expect([for (final a in warm.albums) a.toJson()].toString(), [for (final a in cold.albums) a.toJson()].toString());
-    expect(File(cache).lastModifiedSync(), written);        // nothing changed: the cache isn't written again
+    expect(File(cache).lastModifiedSync(), written); // nothing changed: the cache isn't written again
   }, timeout: const Timeout(Duration(minutes: 5)));
 }

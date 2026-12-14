@@ -23,7 +23,7 @@ the client together.
 Some networks (a university's or an office's Wi-Fi) stop devices finding or reaching each other. The computer shows
 its address under the code ("Not listed on the phone? Its address is 130.63.220.149:55324."), and the phone's
 Receive screen has **Type an address…**, which takes `host:port` (an IPv4 address or a name such as
-`alecs-mac.local`; `http://` in front or `/` behind are ignored). From there it is the same protocol: pair with the
+`sams-mac.local`; `http://` in front or `/` behind are ignored). From there it is the same protocol: pair with the
 code, then the token.
 
 - A computer added this way is kept (Application Support/computers.json) and listed again next time, with the port
@@ -88,6 +88,9 @@ bitrate.
 - 200 with the file's bytes (any content type). The phone writes to a hidden `.<name>.part` file and renames it once
   `size` bytes have arrived; a short file is kept as `.part` and resumed next time (Range, below).
 - 404 for an id or path that isn't on offer. The computer should only serve files it listed.
+- 410 for an album taken back by Stop on the computer (added 2026-12-13): the phone drops that album quietly and goes
+  on with the next; the computer lists its folder in `remove`, so the part that came is deleted at the sync after.
+  Albums are offered in the order they were sent, and the phone copies them one at a time in that order.
 
 Files are fetched up to three at a time, in the listed order. A file the phone already has at the listed size is skipped, so
 sending the same album again copies only what's missing. A cut-off file is resumed with a Range request (below).

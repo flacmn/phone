@@ -22,15 +22,39 @@ Uint8List mp3(Map<String, String> txxx, {int version = 4, bool utf16 = false}) {
   final frames = <int>[];
   txxx.forEach((k, v) {
     final body = utf16
-        ? [1, 0xFF, 0xFE, ...k.codeUnits.expand((c) => [c & 0xFF, c >> 8]), 0, 0,
-            0xFF, 0xFE, ...v.codeUnits.expand((c) => [c & 0xFF, c >> 8])]
+        ? [
+            1,
+            0xFF,
+            0xFE,
+            ...k.codeUnits.expand((c) => [c & 0xFF, c >> 8]),
+            0,
+            0,
+            0xFF,
+            0xFE,
+            ...v.codeUnits.expand((c) => [c & 0xFF, c >> 8]),
+          ]
         : [3, ...utf8.encode(k), 0, ...utf8.encode(v)];
-    frames.addAll([...latin1.encode('TXXX'), ...(version == 4 ? syncsafe(body.length) : be32(body.length)), 0, 0,
-      ...body]);
+    frames.addAll([
+      ...latin1.encode('TXXX'),
+      ...(version == 4 ? syncsafe(body.length) : be32(body.length)),
+      0,
+      0,
+      ...body,
+    ]);
   });
-  frames.addAll(List.filled(16, 0));            // padding
-  return Uint8List.fromList([...latin1.encode('ID3'), version, 0, 0, ...syncsafe(frames.length), ...frames,
-    0xFF, 0xFB, 0x90, 0x00]);
+  frames.addAll(List.filled(16, 0)); // padding
+  return Uint8List.fromList([
+    ...latin1.encode('ID3'),
+    version,
+    0,
+    0,
+    ...syncsafe(frames.length),
+    ...frames,
+    0xFF,
+    0xFB,
+    0x90,
+    0x00,
+  ]);
 }
 
 List<int> box(String type, List<int> body) => [...be32(body.length + 8), ...latin1.encode(type), ...body];
@@ -66,8 +90,18 @@ Uint8List opus(Map<String, String> comments) {
       n -= 255;
     }
     segs.add(n);
-    return [...latin1.encode('OggS'), 0, seq == 0 ? 2 : 0, ...List.filled(8, 0), ...le32(1234), ...le32(seq),
-      ...le32(0), segs.length, ...segs, ...packet];
+    return [
+      ...latin1.encode('OggS'),
+      0,
+      seq == 0 ? 2 : 0,
+      ...List.filled(8, 0),
+      ...le32(1234),
+      ...le32(seq),
+      ...le32(0),
+      segs.length,
+      ...segs,
+      ...packet,
+    ];
   }
 
   final vendor = utf8.encode('test');
@@ -92,8 +126,12 @@ void main() {
 
   group('tags', () {
     test('ReplayGain 2.0 tags, as desktop writes them', () {
-      final l = Loudness.fromTags({'REPLAYGAIN_TRACK_GAIN': '-7.03 dB', 'REPLAYGAIN_TRACK_PEAK': '0.988',
-        'REPLAYGAIN_ALBUM_GAIN': '+1.50 dB', 'REPLAYGAIN_ALBUM_PEAK': '0.5'})!;
+      final l = Loudness.fromTags({
+        'REPLAYGAIN_TRACK_GAIN': '-7.03 dB',
+        'REPLAYGAIN_TRACK_PEAK': '0.988',
+        'REPLAYGAIN_ALBUM_GAIN': '+1.50 dB',
+        'REPLAYGAIN_ALBUM_PEAK': '0.5',
+      })!;
       expect([l.trackGain, l.trackPeak, l.albumGain, l.albumPeak], [-7.03, 0.988, 1.5, 0.5]);
       expect(Loudness.fromTags({'TITLE': 'x'}), isNull);
       expect(Loudness.fromTags({'REPLAYGAIN_TRACK_GAIN': 'loud'}), isNull);
@@ -101,7 +139,7 @@ void main() {
 
     test('R128 (Opus) is Q7.8 dB to −23 LUFS: 5 dB added for ReplayGain\'s −18', () {
       final l = Loudness.fromTags({'R128_TRACK_GAIN': '-2560', 'R128_ALBUM_GAIN': '0'})!;
-      expect(l.trackGain, -5);                    // −10 dB to −23 LUFS is −5 dB to −18
+      expect(l.trackGain, -5); // −10 dB to −23 LUFS is −5 dB to −18
       expect(l.albumGain, 5);
       expect(l.trackPeak, isNull);
       // ReplayGain's own tag wins where both are there
@@ -110,13 +148,22 @@ void main() {
 
     test('FLAC: Vorbis comments, any case, through the library', () async {
       final dir = p.join(tmp.path, 'A', 'B');
-      write(p.join(dir, '01.flac'), flacBytes(tags: {'replaygain_track_gain': '-6.00 dB',
-        'replaygain_track_peak': '1.000000', 'REPLAYGAIN_ALBUM_GAIN': '-4.5 dB', 'REPLAYGAIN_ALBUM_PEAK': '0.9'}));
+      write(
+        p.join(dir, '01.flac'),
+        flacBytes(
+          tags: {
+            'replaygain_track_gain': '-6.00 dB',
+            'replaygain_track_peak': '1.000000',
+            'REPLAYGAIN_ALBUM_GAIN': '-4.5 dB',
+            'REPLAYGAIN_ALBUM_PEAK': '0.9',
+          },
+        ),
+      );
       write(p.join(dir, '02.flac'), flacBytes());
       final a = await readAlbum(tmp.path, dir, [p.join(dir, '01.flac'), p.join(dir, '02.flac')]);
       final l = a.tracks[0].loudness!;
       expect([l.trackGain, l.trackPeak, l.albumGain, l.albumPeak], [-6, 1, -4.5, 0.9]);
-      expect(a.tracks[1].loudness, isNull);       // no tags: played as it is
+      expect(a.tracks[1].loudness, isNull); // no tags: played as it is
     });
 
     test('MP3: TXXX frames in ID3v2.3 and 2.4, UTF-8 and UTF-16, in the library too', () async {
@@ -134,17 +181,27 @@ void main() {
 
     test('M4A: iTunes freeform atoms', () {
       final f = p.join(tmp.path, 'x.m4a');
-      write(f, m4a({'replaygain_track_gain': '-9.20 dB', 'replaygain_album_gain': '-8.00 dB',
-        'replaygain_album_peak': '0.977', 'iTunNORM': 'x'}));
-      expect(readGainTags(f), {'REPLAYGAIN_TRACK_GAIN': '-9.20 dB', 'REPLAYGAIN_ALBUM_GAIN': '-8.00 dB',
-        'REPLAYGAIN_ALBUM_PEAK': '0.977'});
+      write(
+        f,
+        m4a({
+          'replaygain_track_gain': '-9.20 dB',
+          'replaygain_album_gain': '-8.00 dB',
+          'replaygain_album_peak': '0.977',
+          'iTunNORM': 'x',
+        }),
+      );
+      expect(readGainTags(f), {
+        'REPLAYGAIN_TRACK_GAIN': '-9.20 dB',
+        'REPLAYGAIN_ALBUM_GAIN': '-8.00 dB',
+        'REPLAYGAIN_ALBUM_PEAK': '0.977',
+      });
     });
 
     test('Opus: R128 in its comment header, a header over one page\'s segment', () {
       final f = p.join(tmp.path, 'x.opus');
       write(f, opus({'TITLE': 'x' * 600, 'R128_TRACK_GAIN': '-1792', 'R128_ALBUM_GAIN': '-1024'}));
       final l = Loudness.fromTags(readGainTags(f))!;
-      expect(l.trackGain, closeTo(-2, 1e-9));     // −7 dB to −23 LUFS
+      expect(l.trackGain, closeTo(-2, 1e-9)); // −7 dB to −23 LUFS
       expect(l.albumGain, closeTo(1, 1e-9));
     });
 
@@ -181,7 +238,10 @@ void main() {
       // a cut is never limited
       expect(db(const Loudness(trackGain: -6, trackPeak: 1.0).factor(album: false)), closeTo(-6, 1e-9));
       // the album's gain with the album's peak
-      expect(const Loudness(albumGain: 3, albumPeak: 0.95, trackPeak: 0.5).factor(album: true), closeTo(1 / 0.95, 1e-9));
+      expect(
+        const Loudness(albumGain: 3, albumPeak: 0.95, trackPeak: 0.5).factor(album: true),
+        closeTo(1 / 0.95, 1e-9),
+      );
     });
 
     test('Album: the album\'s gain for songs next to their album\'s, the song\'s own on its own', () {
@@ -196,7 +256,7 @@ void main() {
       expect(gains(GainMode.track).map((g) => g.round()), [-6, -6, -4, -6, 0]);
       expect(gains(GainMode.off), [0, 0, 0, 0, 0]);
       expect(GainMode.parse('track'), GainMode.track);
-      expect(GainMode.parse(null), GainMode.album);   // the default
+      expect(GainMode.parse(null), GainMode.album); // the default
     });
   });
 
@@ -204,19 +264,32 @@ void main() {
     final calls = <MethodCall>[];
     setUp(() {
       calls.clear();
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async {
-        calls.add(call);
-        return null;
-      });
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flacmn_audio'),
+        (call) async {
+          calls.add(call);
+          return null;
+        },
+      );
     });
     List<Object?> sentGains() => [
       for (final i in (calls.lastWhere((m) => m.method == 'setQueue').arguments as Map)['items'] as List)
         (i as Map)['gain'],
     ];
-    Album album(String title, {Loudness? l}) => Album(dir: '/m/$title', artist: 'A', title: title, year: '',
-        quality: 'lossless', fmt: 'FLAC 16/44.1', rate: '', colour: '#5C53A2', size: 1,
-        tracks: [for (final s in ['1', '2']) Track('/m/$title/$s.flac', s, 60, loudness: l)]);
+    Album album(String title, {Loudness? l}) => Album(
+      dir: '/m/$title',
+      artist: 'A',
+      title: title,
+      year: '',
+      quality: 'lossless',
+      fmt: 'FLAC 16/44.1',
+      rate: '',
+      colour: '#5C53A2',
+      size: 1,
+      tracks: [
+        for (final s in ['1', '2']) Track('/m/$title/$s.flac', s, 60, loudness: l),
+      ],
+    );
     const tagged = Loudness(trackGain: -6, trackPeak: 0.4, albumGain: -2, albumPeak: 0.4);
 
     test('the engine is sent each song\'s gain: an album at its own, one song at its own, none for untagged', () async {
@@ -225,7 +298,7 @@ void main() {
       expect(sentGains().map((g) => db(g! as double).round()), [-2, -2]);
       await c.play(['/m/X/2.flac', '/m/Y/1.flac']);
       expect(db(sentGains()[0]! as double).round(), -6);
-      expect(sentGains()[1], isNull);                       // no tags: no gain, played as it is
+      expect(sentGains()[1], isNull); // no tags: no gain, played as it is
     });
 
     test('Song and Off in Settings change what\'s playing at once, and are kept', () async {

@@ -1,8 +1,7 @@
 /// Copying received files with iOS's background downloader (the plugin's Copier.swift), so a copy from a computer or
-/// a Deck carries on with flacmn in the background or closed and the phone locked (owner's approved "copying with
-/// the app closed or the phone locked"). iOS fills each file's hidden ".part"; receive.dart checks its SHA-256 and
-/// renames it, as for a part it fetched itself. Not for streaming: a streamed song plays from its part as it grows,
-/// which iOS's downloader doesn't write until the file is whole.
+/// a Deck carries on with flacmn in the background or closed and the phone locked. iOS fills each file's hidden
+/// ".part"; receive.dart checks its SHA-256 and renames it, as for a part it fetched itself. Not for streaming: a
+/// streamed song plays from its part as it grows, which iOS's downloader doesn't write until the file is whole.
 library;
 
 import 'dart:async';
@@ -15,13 +14,19 @@ class CopyJob {
   final String part;
   final Uri url;
   final Map<String, String> headers;
-  final int from;                    // bytes of the part already there: asked for with Range
-  final String? pin;                 // a Deck away from home: its certificate's SHA-256
+  final int from; // bytes of the part already there: asked for with Range
+  final String? pin; // a Deck away from home: its certificate's SHA-256
 
   String get id => part;
 
-  Map<String, Object?> toMap() => {'id': id, 'url': '$url', 'headers': headers, 'part': part, 'from': from,
-      if (pin != null) 'pin': pin};
+  Map<String, Object?> toMap() => {
+    'id': id,
+    'url': '$url',
+    'headers': headers,
+    'part': part,
+    'from': from,
+    if (pin != null) 'pin': pin,
+  };
 }
 
 /// A fetch that didn't end whole: the computer's answer ([status], [message] its body) or the connection's.
@@ -64,8 +69,8 @@ class BackgroundCopy {
   final CopyPort port;
   late final StreamSubscription<Map<Object?, Object?>> _sub;
   final _waiting = <String, ({Completer<void> done, void Function(int)? progress})>{};
-  final _early = <String, Map<Object?, Object?>>{};   // outcomes of files no one waits for yet
-  static var poll = const Duration(milliseconds: 250);  // how often a fetch looks whether it was stopped
+  final _early = <String, Map<Object?, Object?>>{}; // outcomes of files no one waits for yet
+  static var poll = const Duration(milliseconds: 250); // how often a fetch looks whether it was stopped
 
   /// Hand [jobs] over to carry on by themselves, before they're waited for one by one ([fetch]): the whole copy,
   /// so what's left goes on while the app is suspended. [label] names the computer in the notification.
@@ -87,8 +92,12 @@ class BackgroundCopy {
 
   /// Fetch [job]'s file into its part (queued now, or already, or already come), reporting the part's size as it
   /// grows. Throws [CopyFailed]; a stop asked by [cancelled] cancels the fetch and throws it with `cancelled`.
-  Future<void> fetch(CopyJob job, {void Function(int got)? progress, bool Function()? cancelled,
-      String label = ''}) async {
+  Future<void> fetch(
+    CopyJob job, {
+    void Function(int got)? progress,
+    bool Function()? cancelled,
+    String label = '',
+  }) async {
     final done = Completer<void>();
     _waiting[job.id] = (done: done, progress: progress);
     Timer? watch;
@@ -139,8 +148,13 @@ class BackgroundCopy {
     if (o['event'] == 'done') {
       w.done.complete();
     } else {
-      w.done.completeError(CopyFailed(status: (o['status'] as num?)?.toInt(), message: '${o['message'] ?? ''}',
-          cancelled: o['cancelled'] == true));
+      w.done.completeError(
+        CopyFailed(
+          status: (o['status'] as num?)?.toInt(),
+          message: '${o['message'] ?? ''}',
+          cancelled: o['cancelled'] == true,
+        ),
+      );
     }
   }
 

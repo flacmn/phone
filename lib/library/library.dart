@@ -17,31 +17,54 @@ import 'flac.dart';
 import 'gain.dart';
 import 'rules.dart';
 
-const cacheVersion = 9;     // 9: ReplayGain, genres and compilations merged (2026-12-04); 8: each song's ReplayGain, or genres and compilations under Various Artists, on their own branches; 7: each song's disc, for Disc headings (2026-11-30); 6: a cover in the first disc's folder
+const cacheVersion =
+    9; // raised whenever the cached fields change (9: ReplayGain, genres and compilations; 7: each song's disc)
 
 class Track {
-  const Track(this.path, this.title, this.dur,
-      {this.fmt = '', this.quality = '', this.artist = '', this.disc = 0, this.loudness});
-  final String path;     // relative to the music root, with forward slashes
+  const Track(
+    this.path,
+    this.title,
+    this.dur, {
+    this.fmt = '',
+    this.quality = '',
+    this.artist = '',
+    this.disc = 0,
+    this.loudness,
+  });
+  final String path; // relative to the music root, with forward slashes
   final String title;
   final double dur;
-  final String fmt;      // this file's own format, e.g. "FLAC 24/96" (an album can mix them)
-  final String quality;  // "lossless", "hires" or "lossy"
-  final String artist;   // the song's own artist when it isn't the album's (a compilation, a guest); "" otherwise
-  final int disc;        // its disc (DISCNUMBER, or a "Disc 2"/"CD2" folder); 0 when not known
-  final Loudness? loudness;   // its ReplayGain tags (gain.dart); null when it has none
+  final String fmt; // this file's own format, e.g. "FLAC 24/96" (an album can mix them)
+  final String quality; // "lossless", "hires" or "lossy"
+  final String artist; // the song's own artist when it isn't the album's (a compilation, a guest); "" otherwise
+  final int disc; // its disc (DISCNUMBER, or a "Disc 2"/"CD2" folder); 0 when not known
+  final Loudness? loudness; // its ReplayGain tags (gain.dart); null when it has none
 
   /// Who the song is by: its own artist, or else its album's.
   String by(Album album) => artist.isEmpty ? album.artist : artist;
 
-  Map<String, Object?> toJson() =>
-      {'path': path, 'title': title, 'dur': dur, 'fmt': fmt, 'q': quality, if (artist.isNotEmpty) 'artist': artist,
-        if (disc != 0) 'disc': disc, if (loudness != null) 'rg': loudness!.toJson()};
-  Track under(String root) => Track(p.join(root, path), title, dur, fmt: fmt, quality: quality, artist: artist,
-      disc: disc, loudness: loudness);
-  factory Track.fromJson(Map<String, Object?> j) => Track(j['path'] as String, j['title'] as String,
-      (j['dur'] as num).toDouble(), fmt: j['fmt'] as String? ?? '', quality: j['q'] as String? ?? '',
-      artist: j['artist'] as String? ?? '', disc: j['disc'] as int? ?? 0, loudness: Loudness.fromJson(j['rg']));
+  Map<String, Object?> toJson() => {
+    'path': path,
+    'title': title,
+    'dur': dur,
+    'fmt': fmt,
+    'q': quality,
+    if (artist.isNotEmpty) 'artist': artist,
+    if (disc != 0) 'disc': disc,
+    if (loudness != null) 'rg': loudness!.toJson(),
+  };
+  Track under(String root) =>
+      Track(p.join(root, path), title, dur, fmt: fmt, quality: quality, artist: artist, disc: disc, loudness: loudness);
+  factory Track.fromJson(Map<String, Object?> j) => Track(
+    j['path'] as String,
+    j['title'] as String,
+    (j['dur'] as num).toDouble(),
+    fmt: j['fmt'] as String? ?? '',
+    quality: j['q'] as String? ?? '',
+    artist: j['artist'] as String? ?? '',
+    disc: j['disc'] as int? ?? 0,
+    loudness: Loudness.fromJson(j['rg']),
+  );
 }
 
 /// Where an album's cover is: a file, bytes inside a FLAC file, or a tag the platform reader can fetch.
@@ -49,61 +72,107 @@ class Cover {
   const Cover.file(this.path) : kind = 'file', offset = 0, length = 0;
   const Cover.flac(this.path, this.offset, this.length) : kind = 'flac';
   const Cover.tag(this.path) : kind = 'tag', offset = 0, length = 0;
-  final String kind, path;      // path relative to the music root
+  final String kind, path; // path relative to the music root
   final int offset, length;
 
   List<Object> toJson() => kind == 'flac' ? [kind, path, offset, length] : [kind, path];
   Cover under(String root) => switch (kind) {
-        'flac' => Cover.flac(p.join(root, path), offset, length),
-        'tag' => Cover.tag(p.join(root, path)),
-        _ => Cover.file(p.join(root, path)),
-      };
+    'flac' => Cover.flac(p.join(root, path), offset, length),
+    'tag' => Cover.tag(p.join(root, path)),
+    _ => Cover.file(p.join(root, path)),
+  };
   static Cover fromJson(List<Object?> j) => switch (j[0]) {
-        'flac' => Cover.flac(j[1] as String, j[2] as int, j[3] as int),
-        'tag' => Cover.tag(j[1] as String),
-        _ => Cover.file(j[1] as String),
-      };
+    'flac' => Cover.flac(j[1] as String, j[2] as int, j[3] as int),
+    'tag' => Cover.tag(j[1] as String),
+    _ => Cover.file(j[1] as String),
+  };
 }
 
 class Album {
-  Album({required this.dir, required this.artist, required this.title, required this.year, required this.quality,
-      required this.fmt, required this.rate, required this.colour, required this.size, this.cover,
-      this.tracks = const [], this.added = 0, this.trace = '', this.player = '', this.genres = const []});
-  final String dir;       // relative to the music root
+  Album({
+    required this.dir,
+    required this.artist,
+    required this.title,
+    required this.year,
+    required this.quality,
+    required this.fmt,
+    required this.rate,
+    required this.colour,
+    required this.size,
+    this.cover,
+    this.tracks = const [],
+    this.added = 0,
+    this.trace = '',
+    this.player = '',
+    this.genres = const [],
+  });
+  final String dir; // relative to the music root
   final String artist, title, year;
-  final String quality;   // "lossless", "hires" or "lossy"
-  final String fmt;       // e.g. "FLAC 16/44.1"
-  final String rate;      // e.g. "~900 kbps"
-  final String colour;    // "#rrggbb", from the cover
-  final int size;         // bytes of audio
-  final int added;        // when its files arrived on the phone: their newest status-change time, seconds since 1970
-  final String trace;     // the scope's colour, "#rrggbb" picked from the cover as desktop flacmn does; "" for none
+  final String quality; // "lossless", "hires" or "lossy"
+  final String fmt; // e.g. "FLAC 16/44.1"
+  final String rate; // e.g. "~900 kbps"
+  final String colour; // "#rrggbb", from the cover
+  final int size; // bytes of audio
+  final int added; // when its files arrived on the phone: their newest status-change time, seconds since 1970
+  final String trace; // the scope's colour, "#rrggbb" picked from the cover as desktop flacmn does; "" for none
   final Cover? cover;
   final List<Track> tracks;
-  final String player;    // the flacmn deck it streams from ("flacmn deck on flacmn"); "" when it's on the phone
-  final List<String> genres;  // its songs' GENRE values, each once, in the order first met; none for a streamed album
+  final String player; // the flacmn deck it streams from ("flacmn deck on flacmn"); "" when it's on the phone
+  final List<String> genres; // its songs' GENRE values, each once, in the order first met; none for a streamed album
 
   double get total => tracks.fold(0.0, (s, t) => s + t.dur);
 
   /// The same album with its paths made absolute, for a library combined from several folders.
   Album under(String root) => Album(
-      dir: p.join(root, dir), artist: artist, title: title, year: year, quality: quality, fmt: fmt, rate: rate,
-      colour: colour, size: size, cover: cover?.under(root), tracks: [for (final t in tracks) t.under(root)],
-      added: added, trace: trace, player: player, genres: genres);
+    dir: p.join(root, dir),
+    artist: artist,
+    title: title,
+    year: year,
+    quality: quality,
+    fmt: fmt,
+    rate: rate,
+    colour: colour,
+    size: size,
+    cover: cover?.under(root),
+    tracks: [for (final t in tracks) t.under(root)],
+    added: added,
+    trace: trace,
+    player: player,
+    genres: genres,
+  );
 
   Map<String, Object?> toJson() => {
-        'dir': dir, 'artist': artist, 'title': title, 'year': year, 'quality': quality, 'fmt': fmt, 'rate': rate,
-        'colour': colour, 'size': size, 'cover': cover?.toJson(), 'tracks': [for (final t in tracks) t.toJson()],
-        'added': added, 'trace': trace, if (genres.isNotEmpty) 'genres': genres,
-      };
+    'dir': dir,
+    'artist': artist,
+    'title': title,
+    'year': year,
+    'quality': quality,
+    'fmt': fmt,
+    'rate': rate,
+    'colour': colour,
+    'size': size,
+    'cover': cover?.toJson(),
+    'tracks': [for (final t in tracks) t.toJson()],
+    'added': added,
+    'trace': trace,
+    if (genres.isNotEmpty) 'genres': genres,
+  };
   factory Album.fromJson(Map<String, Object?> j) => Album(
-        dir: j['dir'] as String, artist: j['artist'] as String, title: j['title'] as String,
-        year: j['year'] as String, quality: j['quality'] as String, fmt: j['fmt'] as String,
-        rate: j['rate'] as String, colour: j['colour'] as String, size: j['size'] as int,
-        added: j['added'] as int? ?? 0, trace: j['trace'] as String? ?? '',
-        genres: [for (final g in j['genres'] as List? ?? const []) g as String],
-        cover: j['cover'] == null ? null : Cover.fromJson(j['cover'] as List<Object?>),
-        tracks: [for (final t in j['tracks'] as List) Track.fromJson(t as Map<String, Object?>)]);
+    dir: j['dir'] as String,
+    artist: j['artist'] as String,
+    title: j['title'] as String,
+    year: j['year'] as String,
+    quality: j['quality'] as String,
+    fmt: j['fmt'] as String,
+    rate: j['rate'] as String,
+    colour: j['colour'] as String,
+    size: j['size'] as int,
+    added: j['added'] as int? ?? 0,
+    trace: j['trace'] as String? ?? '',
+    genres: [for (final g in j['genres'] as List? ?? const []) g as String],
+    cover: j['cover'] == null ? null : Cover.fromJson(j['cover'] as List<Object?>),
+    tracks: [for (final t in j['tracks'] as List) Track.fromJson(t as Map<String, Object?>)],
+  );
 }
 
 /// Reads a file that isn't FLAC (MP3, AAC, ALAC, WAV, AIFF). On the phone this is the platform's metadata reader.
@@ -121,7 +190,7 @@ typedef ArtworkReader = Future<Uint8List?> Function(String path);
 
 class Library {
   Library(this.root, List<Album> albums, {this.changed = 0, this.cloud = const [], this.unplayable = const []})
-      : albums = _sorted(albums) {
+    : albums = _sorted(albums) {
     for (var ai = 0; ai < this.albums.length; ai++) {
       byDir[this.albums[ai].dir] = ai;
       for (var ti = 0; ti < this.albums[ai].tracks.length; ti++) {
@@ -132,20 +201,28 @@ class Library {
 
   final String root;
   final List<Album> albums;
-  final int changed;      // albums added, re-read or removed on the last scan
+  final int changed; // albums added, re-read or removed on the last scan
   final List<String> cloud; // songs still in iCloud (absolute paths): only a placeholder is on the phone so far
   /// Album folders (as their album's `dir`) none of whose songs this phone can play: Ogg Vorbis on an iPhone,
   /// damaged or empty files. Left out of [albums] (they'd show, then sit at 0:00), and said on Home.
   final List<String> unplayable;
   final Map<String, (int, int)> byUri = {};
-  final Map<String, int> byDir = {};   // album folder -> its index; indices change from one scan to the next
+  final Map<String, int> byDir = {}; // album folder -> its index; indices change from one scan to the next
 
   /// Several folders' libraries as one, with every path made absolute (root "").
-  static Library combine(List<Library> parts) => Library('', [
-        for (final l in parts)
-          for (final a in l.albums) a.under(l.root),
-      ], changed: parts.fold(0, (s, l) => s + l.changed), cloud: [for (final l in parts) ...l.cloud],
-      unplayable: [for (final l in parts) for (final d in l.unplayable) p.join(l.root, d)]);
+  static Library combine(List<Library> parts) => Library(
+    '',
+    [
+      for (final l in parts)
+        for (final a in l.albums) a.under(l.root),
+    ],
+    changed: parts.fold(0, (s, l) => s + l.changed),
+    cloud: [for (final l in parts) ...l.cloud],
+    unplayable: [
+      for (final l in parts)
+        for (final d in l.unplayable) p.join(l.root, d),
+    ],
+  );
 
   // Each album's sort key is worked out once, not in every comparison ([artistOrderKey], [titleOrderKey]): the same
   // order as [compareArtistOrder] and [compareTitleOrder], about 20 times sooner for 2,000 albums.
@@ -154,7 +231,7 @@ class Library {
     final idx = List.generate(albums.length, (i) => i);
     idx.sort((i, j) {
       final c = compareArtistOrderKeys(keys[i], keys[j]);
-      return c != 0 ? c : i.compareTo(j);       // stable, as Python's sorted is
+      return c != 0 ? c : i.compareTo(j); // stable, as Python's sorted is
     });
     return [for (final i in idx) albums[i]];
   }
@@ -277,7 +354,7 @@ class Library {
   List<(String, List<int>)>? _artists;
 
   /// One entry per artist, however the tags capitalise or accent the name (Bjork and Björk), named as most of its
-  /// albums spell it, in the library's order, Various Artists last (owner, 2026-12-04: after Z, not under V).
+  /// albums spell it, in the library's order, Various Artists last (after Z, not under V).
   List<(String, List<int>)> artists() {
     if (_artists != null) return _artists!;
     final groups = <String, List<int>>{};
@@ -290,7 +367,7 @@ class Library {
       for (final i in idx) {
         counts[albums[i].artist] = (counts[albums[i].artist] ?? 0) + 1;
       }
-      var best = counts.keys.first;           // ties go to the spelling seen first, as Counter.most_common does
+      var best = counts.keys.first; // ties go to the spelling seen first, as Counter.most_common does
       counts.forEach((k, v) {
         if (v > counts[best]!) best = k;
       });
@@ -303,7 +380,7 @@ class Library {
 
   List<String>? _albumText, _artistText, _genreText;
   List<List<String>>? _songText;
-  String? _searched;                    // the last query, and what it found: a rebuild asks again with the same words
+  String? _searched; // the last query, and what it found: a rebuild asks again with the same words
   ({List<(String, List<int>)> artists, List<int> albums, List<(int, int)> songs})? _found;
 
   /// Artists, albums and songs that have every word of [query] somewhere in their names, however either is
@@ -311,8 +388,10 @@ class Library {
   /// title, artist, year and genres; songs on their title, artist and album. "genre:jazz" (or `genre:"hip hop"`), as
   /// on desktop flacmn, keeps to albums with that genre, their songs and their artists. In the library's order, songs
   /// up to [songs].
-  ({List<(String, List<int>)> artists, List<int> albums, List<(int, int)> songs}) search(String query,
-      {int songs = 100}) {
+  ({List<(String, List<int>)> artists, List<int> albums, List<(int, int)> songs}) search(
+    String query, {
+    int songs = 100,
+  }) {
     if (_found != null && _searched == '$songs\u0000$query') return _found!;
     final genreWords = <String>[];
     final rest = plainName(query).replaceAllMapped(_genreTerm, (m) {
@@ -325,7 +404,9 @@ class Library {
     bool all(String text) => words.every(text.contains);
     final gt = _genreText ??= [for (final a in albums) plainName(a.genres.join('\n'))];
     bool genre(int ai) => genreWords.every(gt[ai].contains);
-    final at = _albumText ??= [for (final a in albums) plainName('${a.title} ${a.artist} ${a.year} ${a.genres.join(' ')}')];
+    final at = _albumText ??= [
+      for (final a in albums) plainName('${a.title} ${a.artist} ${a.year} ${a.genres.join(' ')}'),
+    ];
     // a song's words are its title, artist and album folded one by one (the same words: a space stops a word, and
     // nothing folds across one), so an album's artist and title are folded once for all its songs, not per song
     final plain = <String, String>{};
@@ -349,19 +430,27 @@ class Library {
         for (var i = 0; i < names.length; i++)
           if (all(art[i]) && (genreWords.isEmpty || names[i].$2.any(genre))) names[i],
       ],
-      albums: [for (var i = 0; i < albums.length; i++) if (all(at[i]) && genre(i)) i],
+      albums: [
+        for (var i = 0; i < albums.length; i++)
+          if (all(at[i]) && genre(i)) i,
+      ],
       songs: hits,
     );
   }
-
 
   /// Read the albums in [root]. Walking the folders, checking each album against the cache and reading FLAC headers
   /// happen on a background isolate, so the screen keeps drawing; other formats and covers are read here, through
   /// the platform. The cache holds paths relative to [root], so it still fits when the folder moves (the app's own
   /// Documents folder does, when the app is updated).
-  static Future<Library> scan(String root,
-      {String? cachePath, OtherReader? other, ColourReader? colour, TraceReader? trace,
-      ArtworkReader? artwork, void Function(int n, int total)? progress}) async {
+  static Future<Library> scan(
+    String root, {
+    String? cachePath,
+    OtherReader? other,
+    ColourReader? colour,
+    TraceReader? trace,
+    ArtworkReader? artwork,
+    void Function(int n, int total)? progress,
+  }) async {
     final found = await _findInBackground(root, cachePath);
     final cache = found.cache;
     final keys = found.dirs.keys.toList()..sort();
@@ -376,10 +465,18 @@ class Library {
       final fresh = hit != null && hit['sig'] == sig;
       if (fresh) {
         a = Album.fromJson(hit['album'] as Map<String, Object?>);
-        out[rel] = hit;                   // kept as it was read: no need to turn the album back into JSON
+        out[rel] = hit; // kept as it was read: no need to turn the album back into JSON
       } else {
-        a = await readAlbum(root, adir, files, other: other, colour: colour, trace: trace, artwork: artwork,
-            flac: (f) => found.flac.containsKey(f) ? found.flac[f] : readFlac(f));
+        a = await readAlbum(
+          root,
+          adir,
+          files,
+          other: other,
+          colour: colour,
+          trace: trace,
+          artwork: artwork,
+          flac: (f) => found.flac.containsKey(f) ? found.flac[f] : readFlac(f),
+        );
         out[rel] = {'sig': sig, 'album': a.toJson()};
         changed++;
       }
@@ -417,7 +514,7 @@ class _Found {
   final Map<String, Object?> cache;
   final List<String> cloud;
   final Map<String, AudioMeta?> flac;
-  final bool cached;                      // a cache of this version was on disk and read
+  final bool cached; // a cache of this version was on disk and read
 }
 
 // Only strings go into these closures, so nothing else is copied to the isolate.
@@ -436,7 +533,8 @@ _Found _find(String root, String? cachePath) {
         cache = c['albums'] as Map<String, Object?>;
         cached = true;
       }
-    } on Object {                         // unreadable, or not the shape this version writes: every album read again
+    } on Object {
+      // unreadable, or not the shape this version writes: every album read again
       cache = {};
     }
   }
@@ -454,7 +552,7 @@ _Found _find(String root, String? cachePath) {
       try {
         flac[f] = readFlac(f);
       } on FileSystemException {
-        flac[f] = null;                   // unreadable: listed by its file name
+        flac[f] = null; // unreadable: listed by its file name
       }
     }
   }
@@ -464,10 +562,14 @@ _Found _find(String root, String? cachePath) {
 void _writeCache(String cachePath, String root, Map<String, Object?> albums) {
   Directory(p.dirname(cachePath)).createSync(recursive: true);
   final tmp = File('$cachePath.tmp');
-  tmp.writeAsStringSync(jsonEncode({
-    'version': cacheVersion, 'root': root, 'scanned': DateTime.now().millisecondsSinceEpoch / 1000,
-    'albums': albums,
-  }));
+  tmp.writeAsStringSync(
+    jsonEncode({
+      'version': cacheVersion,
+      'root': root,
+      'scanned': DateTime.now().millisecondsSinceEpoch / 1000,
+      'albums': albums,
+    }),
+  );
   tmp.renameSync(cachePath);
 }
 
@@ -533,24 +635,37 @@ String signature(List<String> files, String adir, {List<String>? images}) {
     }
   }
   final buf = StringBuffer();
-  for (final path in [...([...files]..sort()), ...([...images]..sort())]) {
+  for (final path in [
+    ...([...files]..sort()),
+    ...([...images]..sort()),
+  ]) {
     final st = File(path).statSync();
     buf.write('${_relative(path, adir)}\u0000${st.size}\u0000${st.modified.millisecondsSinceEpoch ~/ 1000}\n');
   }
   return sha1.convert(utf8.encode(buf.toString())).toString();
 }
 
-Future<Album> readAlbum(String root, String adir, List<String> files,
-    {OtherReader? other, ColourReader? colour, TraceReader? trace, ArtworkReader? artwork,
-    AudioMeta? Function(String path) flac = readFlac}) async {
+Future<Album> readAlbum(
+  String root,
+  String adir,
+  List<String> files, {
+  OtherReader? other,
+  ColourReader? colour,
+  TraceReader? trace,
+  ArtworkReader? artwork,
+  AudioMeta? Function(String path) flac = readFlac,
+}) async {
   // the platform reads other formats on its own threads, so an album's files are asked for together, not one by one
   bool isFlac(String path) => path.toLowerCase().endsWith('.flac');
-  final metas = files.every(isFlac) ? [for (final path in files) flac(path) ?? AudioMeta.empty] : [
-    for (final m in await Future.wait([
-      for (final path in files) isFlac(path) ? Future.value(flac(path)) : (other?.call(path) ?? Future.value(null)),
-    ]))
-      m ?? AudioMeta.empty,
-  ];
+  final metas = files.every(isFlac)
+      ? [for (final path in files) flac(path) ?? AudioMeta.empty]
+      : [
+          for (final m in await Future.wait([
+            for (final path in files)
+              isFlac(path) ? Future.value(flac(path)) : (other?.call(path) ?? Future.value(null)),
+          ]))
+            m ?? AudioMeta.empty,
+        ];
   // ReplayGain tags in files that aren't FLAC, which the platforms' readers don't give (gain.dart)
   for (var i = 0; i < files.length; i++) {
     if (isFlac(files[i])) continue;
@@ -594,7 +709,7 @@ Future<Album> readAlbum(String root, String adir, List<String> files,
   } on FileSystemException {
     // no listing: no cover file
   }
-  final keys = {for (final n in names) n: natural(n)};    // each name's key once, not in every comparison
+  final keys = {for (final n in names) n: natural(n)}; // each name's key once, not in every comparison
   names.sort((a, b) => compareNatural(keys[a]!, keys[b]!));
   var coverDir = adir;
   var named = names.where(coverNames.hasMatch).toList();
@@ -602,8 +717,13 @@ Future<Album> readAlbum(String root, String adir, List<String> files,
   // none beside the discs: a cover kept in the first disc's folder (CD1/folder.jpg) is the album's
   if (named.isEmpty && p.dirname(fs.first) != adir) {
     try {
-      final inDisc = Directory(p.dirname(fs.first)).listSync(followLinks: false).map((e) => p.basename(e.path))
-          .where((n) => coverNames.hasMatch(n) || (imageExt.hasMatch(n) && !n.startsWith('.'))).toList()..sort();
+      final inDisc =
+          Directory(p.dirname(fs.first))
+              .listSync(followLinks: false)
+              .map((e) => p.basename(e.path))
+              .where((n) => coverNames.hasMatch(n) || (imageExt.hasMatch(n) && !n.startsWith('.')))
+              .toList()
+            ..sort();
       if (inDisc.isNotEmpty) (coverDir, named) = (p.dirname(fs.first), inDisc);
     } on FileSystemException {
       // no listing: no cover file
@@ -631,8 +751,9 @@ Future<Album> readAlbum(String root, String adir, List<String> files,
   }
   final parts = _rel(adir, root).split('/');
   final title = tg['ALBUM'] ?? parts.last;
-  final artist = albumArtist(tg['ALBUMARTIST'], [for (final m in ms) m.tags], orElse: () => tg['ARTIST'] ??
-      (parts.length > 1 ? parts[parts.length - 2] : 'Unknown artist'));
+  final artist = albumArtist(tg['ALBUMARTIST'], [
+    for (final m in ms) m.tags,
+  ], orElse: () => tg['ARTIST'] ?? (parts.length > 1 ? parts[parts.length - 2] : 'Unknown artist'));
   final genres = <String>[], seenGenres = <String>{};
   for (final m in ms) {
     for (final g in genresOf(m.tags['GENRE'])) {
@@ -642,22 +763,26 @@ Future<Album> readAlbum(String root, String adir, List<String> files,
   final year = tg['DATE'] ?? tg['YEAR'] ?? '';
   final plainArtist = plainName(artist);
   return Album(
-    dir: _rel(adir, root), artist: artist, title: title, year: year.length > 4 ? year.substring(0, 4) : year,
+    dir: _rel(adir, root),
+    artist: artist,
+    title: title,
+    year: year.length > 4 ? year.substring(0, 4) : year,
     quality: qualityOf(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
     fmt: formatLabel(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
-    rate: rateLabel(size, total), colour: col ?? fallbackColour(title), size: size, cover: cover,
-    trace: tr ?? '', genres: genres,
+    rate: rateLabel(size, total),
+    colour: col ?? fallbackColour(title),
+    size: size,
+    cover: cover,
+    trace: tr ?? '',
+    genres: genres,
     added: fs.fold(0, (t, f) => math.max(t, File(f).statSync().changed.millisecondsSinceEpoch ~/ 1000)),
-    tracks: [
-      for (var i = 0; i < fs.length; i++)
-        _track(root, fs[i], ms[i], plainArtist, ds[i]),
-    ],
+    tracks: [for (var i = 0; i < fs.length; i++) _track(root, fs[i], ms[i], plainArtist, ds[i])],
   );
 }
 
 /// Who an album is listed under: its ALBUMARTIST ("Various Artists" however a compilation spells it), else Various
 /// Artists for a compilation (COMPILATION=1 on a song, or songs by several artists none of whom is on more than half
-/// of them, as desktop flacmn files one: owner, 2026-11-09), else [orElse] (the first song's ARTIST, or the folder).
+/// of them, as desktop flacmn files one), else [orElse] (the first song's ARTIST, or the folder).
 /// A guest ("Artist feat. Guest") counts as the artist, so an album of duets isn't a compilation. A compilation's songs
 /// then each keep their own artist ([Track.artist]).
 String albumArtist(String? named, List<Map<String, String>> songs, {required String Function() orElse}) {
@@ -684,10 +809,16 @@ Track _track(String root, String path, AudioMeta m, String plainAlbumArtist, [in
   final i = m.info;
   final (sr, bps, kbps, codec) = (i?.sr ?? 0, i?.bps ?? 0, i?.kbps ?? 0.0, i?.codec ?? '');
   final artist = m.tags['ARTIST']?.trim() ?? '';
-  return Track(_rel(path, root), m.tags['TITLE'] ?? cleanTrackName(p.basename(path)), i?.dur ?? 0,
-      fmt: formatLabel(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
-      quality: qualityOf(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
-      artist: plainName(artist) == plainAlbumArtist ? '' : artist, disc: disc, loudness: Loudness.fromTags(m.tags));
+  return Track(
+    _rel(path, root),
+    m.tags['TITLE'] ?? cleanTrackName(p.basename(path)),
+    i?.dur ?? 0,
+    fmt: formatLabel(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
+    quality: qualityOf(ext, sr: sr, bps: bps, kbps: kbps, codec: codec),
+    artist: plainName(artist) == plainAlbumArtist ? '' : artist,
+    disc: disc,
+    loudness: Loudness.fromTags(m.tags),
+  );
 }
 
 /// A cover's image bytes, or null. A "tag" cover (inside an MP3 or M4A) is fetched by the platform reader instead.
@@ -724,9 +855,18 @@ String _relative(String path, String dir) {
   final under = dir.endsWith(sep) ? dir : '$dir$sep';
   if (dir.isEmpty || !p.isAbsolute(dir) || !path.startsWith(under)) return p.relative(path, from: dir);
   final rest = path.substring(under.length);
-  if (rest.isEmpty || rest.startsWith(sep) || rest.contains('$sep$sep') || rest.endsWith(sep) ||
-      rest == '.' || rest == '..' || rest.startsWith('.$sep') || rest.startsWith('..$sep') ||
-      rest.contains('$sep.$sep') || rest.contains('$sep..$sep') || rest.endsWith('$sep.') || rest.endsWith('$sep..')) {
+  if (rest.isEmpty ||
+      rest.startsWith(sep) ||
+      rest.contains('$sep$sep') ||
+      rest.endsWith(sep) ||
+      rest == '.' ||
+      rest == '..' ||
+      rest.startsWith('.$sep') ||
+      rest.startsWith('..$sep') ||
+      rest.contains('$sep.$sep') ||
+      rest.contains('$sep..$sep') ||
+      rest.endsWith('$sep.') ||
+      rest.endsWith('$sep..')) {
     return p.relative(path, from: dir);
   }
   return rest;

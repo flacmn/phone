@@ -8,17 +8,17 @@ import 'dart:typed_data';
 
 class AudioInfo {
   const AudioInfo({this.sr = 0, this.bps = 0, this.dur = 0, this.kbps = 0, this.codec = ''});
-  final int sr;          // sample rate, Hz
-  final int bps;         // bits per sample
-  final double dur;      // seconds
-  final double kbps;     // for lossy files; 0 when unknown
-  final String codec;    // "alac" when the platform reader knows an M4A is Apple Lossless
+  final int sr; // sample rate, Hz
+  final int bps; // bits per sample
+  final double dur; // seconds
+  final double kbps; // for lossy files; 0 when unknown
+  final String codec; // "alac" when the platform reader knows an M4A is Apple Lossless
 }
 
 /// Where an embedded picture's image data sits in the file.
 class Picture {
   const Picture(this.offset, this.length, this.type);
-  final int offset, length, type;   // type 3 is the front cover
+  final int offset, length, type; // type 3 is the front cover
 }
 
 /// What's known about one audio file. Tag keys are upper case; a tag given more than once keeps its first value, but
@@ -49,8 +49,8 @@ void _skipId3(RandomAccessFile f) {
       f.setPositionSync(at);
       return;
     }
-    final size = (h[6] << 21) | (h[7] << 14) | (h[8] << 7) | h[9];   // syncsafe: seven bits a byte
-    f.setPositionSync(at + 10 + size + (h[5] & 0x10 != 0 ? 10 : 0));  // and its footer, when the flags say so
+    final size = (h[6] << 21) | (h[7] << 14) | (h[8] << 7) | h[9]; // syncsafe: seven bits a byte
+    f.setPositionSync(at + 10 + size + (h[5] & 0x10 != 0 ? 10 : 0)); // and its footer, when the flags say so
   }
 }
 
@@ -71,14 +71,19 @@ AudioMeta? _read(RandomAccessFile f) {
   return AudioMeta(info: info, tags: tags, pic: pic);
 }
 
-void _blocks(RandomAccessFile f, Map<String, String> tags, void Function(AudioInfo) onInfo,
-    void Function(Picture) onPicture) {
+void _blocks(
+  RandomAccessFile f,
+  Map<String, String> tags,
+  void Function(AudioInfo) onInfo,
+  void Function(Picture) onPicture,
+) {
   for (var n = 0; n < 128; n++) {
     final h = f.readSync(4);
     if (h.length < 4) break;
     final last = h[0] & 0x80 != 0, typ = h[0] & 0x7F, ln = (h[1] << 16) | (h[2] << 8) | h[3];
     final start = f.positionSync();
-    if (typ == 0) {                                     // STREAMINFO: rate, channels, bits, total samples
+    if (typ == 0) {
+      // STREAMINFO: rate, channels, bits, total samples
       final b = f.readSync(ln);
       final sr = (b[10] << 12) | (b[11] << 4) | (b[12] >> 4);
       final bps = (((b[12] & 1) << 4) | (b[13] >> 4)) + 1;
@@ -86,7 +91,8 @@ void _blocks(RandomAccessFile f, Map<String, String> tags, void Function(AudioIn
       // a cut-off or garbled header reads as nonsense ("17 bit 4.1 kHz"): not a FLAC that can be played
       if (sr < 8000 || bps < 4 || bps > 32) throw RangeError('STREAMINFO: $bps bit, $sr Hz');
       onInfo(AudioInfo(sr: sr, bps: bps, dur: sr > 0 ? total / sr : 0));
-    } else if (typ == 4) {                              // VORBIS_COMMENT: KEY=value, little-endian lengths
+    } else if (typ == 4) {
+      // VORBIS_COMMENT: KEY=value, little-endian lengths
       final b = f.readSync(ln);
       final d = ByteData.sublistView(b);
       var p = 4 + d.getUint32(0, Endian.little);
@@ -107,7 +113,8 @@ void _blocks(RandomAccessFile f, Map<String, String> tags, void Function(AudioIn
           tags.putIfAbsent(k, () => v);
         }
       }
-    } else if (typ == 6) {                              // PICTURE: keep where its data is, not the data
+    } else if (typ == 6) {
+      // PICTURE: keep where its data is, not the data
       int u32() => ByteData.sublistView(f.readSync(4)).getUint32(0);
       final ptype = u32();
       final ml = u32();

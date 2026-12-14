@@ -1,5 +1,5 @@
-// What the app ships must carry no GPL code, so flacmn stays under the Apache License 2.0 and in the app stores
-// (owner, 2026-11-16; spcmn's own licence from 2026-11-03). Reads each package's own licence file, found through .dart_tool/package_config.json.
+// What the app ships must carry no GPL code, so flacmn stays under the Apache License 2.0 and in the app stores.
+// Reads each package's own licence file, found through .dart_tool/package_config.json.
 
 import 'dart:convert';
 import 'dart:io';
@@ -9,8 +9,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// The Flutter SDK's own packages: the engine's licence file lists many projects' terms (FreeType's choice of
 /// licences among them), and Flutter adds them to Settings › Licences itself.
 const sdkPackages = {
-  'flutter', 'flutter_test', 'flutter_driver', 'integration_test', 'sky_engine', 'fuchsia_remote_debug_protocol',
-  'flutter_web_plugins', 'flutter_localizations',
+  'flutter',
+  'flutter_test',
+  'flutter_driver',
+  'integration_test',
+  'sky_engine',
+  'fuchsia_remote_debug_protocol',
+  'flutter_web_plugins',
+  'flutter_localizations',
 };
 
 bool strongCopyleft(String text) {

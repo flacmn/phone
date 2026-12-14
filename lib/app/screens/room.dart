@@ -1,18 +1,17 @@
-part of 'screens.dart';
+part of '../screens.dart';
 
-/// Tune your room (spcmn/plans/room-tuning.md, phase 3): from the paired flacmn deck's page. The phone records 3 s of
+/// Tune your room: from the paired flacmn deck's page. The phone records 3 s of
 /// the room's quiet, then at each of five spots around the seat the deck's sweep, and the deck proposes cuts for the
 /// room's bass peaks (only below 300 Hz, only down, at most 8). The curves before and after, the cuts and the room
 /// report are shown; the listener keeps them or not.
 ///
-/// Before launch (owner, 2026-12-09): a level check (a short sweep first: turn up, turn down or good), the first spot
+/// A level check (a short sweep first: turn up, turn down or good), the first spot
 /// measured twice to check the phone is held still, the cuts only above where this phone hears the bass (the deck's
 /// `low_hz`), the seat measured again with the cuts in the sweep (the "after" curve measured, not worked out), and a
 /// blind A/B on music: the cuts stay on only when the corrected side is picked.
 ///
-/// When the deck keeps a correction, this screen opens on it (owner, 2026-11-25: "an active filtering to show in the
-/// room tuning section of the settings so you can look at it again or remove the existing one"): on or off, when it
-/// was measured, its curves, cuts and room report, with Measure again and Remove room correction.
+/// When the deck keeps a correction, this screen opens on it: on or off, when it was measured, its curves, cuts and
+/// room report, with Measure again and Remove room correction.
 ///
 /// The deck's `/phone/info` gives the room service's port; the token from pairing with the deck opens it. A deck
 /// running a simulated room (no speaker: `python -m piplayer.room.service --simulated`) gives the recordings itself,
@@ -26,7 +25,21 @@ class RoomScreen extends StatefulWidget {
   State<RoomScreen> createState() => _RoomScreenState();
 }
 
-enum _RoomStep { loading, kept, intro, quiet, level, levelling, position, measuring, working, result, after, afterMeasuring, ab }
+enum _RoomStep {
+  loading,
+  kept,
+  intro,
+  quiet,
+  level,
+  levelling,
+  position,
+  measuring,
+  working,
+  result,
+  after,
+  afterMeasuring,
+  ab,
+}
 
 /// Where to hold the phone for each position: the seat first, then a hand's width or so around it (within about half
 /// a metre, the plan's "Several positions").
@@ -34,8 +47,8 @@ const _roomSpots = [
   'Your seat, ear height, bottom edge to the speakers.',
   'Move the phone about 30 cm to your left.',
   'Now about 30 cm to your right of where you sit.',
-  'Lean forward: about 30 cm in front of your head.',
-  'Lean back: about 30 cm behind where your head was.',
+  'Lean forward about 30 cm, in front of where your head was.',
+  'Lean back about 30 cm, behind where your head was.',
   'Hold it about 30 cm higher, above your head.',
   'About 30 cm lower, at chest height.',
   'Back at ear height, a little to the left.',
@@ -48,14 +61,14 @@ class _RoomScreenState extends State<RoomScreen> {
   RecordingStarted? _mic;
   RoomResult? _result;
   _RoomStep _step = _RoomStep.loading;
-  RoomCurrent? _kept;            // the correction the deck keeps, shown first when there is one
-  int _done = 0;                 // positions measured
+  RoomCurrent? _kept; // the correction the deck keeps, shown first when there is one
+  int _done = 0; // positions measured
   String? _problem, _message;
   bool _applied = false;
-  bool _micRefused = false;      // the microphone was refused: a way to its switch in Settings beside the words
-  String? _level;                // the level check's verdict: up, down or good
-  bool _repeated = false;        // the first spot was measured twice and agreed
-  String? _abSide;               // the side of the blind A/B playing now
+  bool _micRefused = false; // the microphone was refused: a way to its switch in Settings beside the words
+  String? _level; // the level check's verdict: up, down or good
+  bool _repeated = false; // the first spot was measured twice and agreed
+  String? _abSide; // the side of the blind A/B playing now
   ({bool kept, String corrected})? _abPicked;
 
   /// The deck wants the first spot again, to check the phone is held still.
@@ -88,7 +101,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (client == null || k == null) return;
     setState(() => _problem = _message = null);
     try {
-      on ? await client.on() : await client.off();      // the line at the top says it: no message as well
+      on ? await client.on() : await client.off(); // the line at the top says it: no message as well
       if (!mounted) return;
       setState(() => _kept = RoomCurrent(saved: true, on: on, cuts: k.cuts, measured: k.measured, result: k.result));
     } on Object catch (e) {
@@ -97,9 +110,13 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _remove() async {
-    final sure = await _confirm(context, 'Remove room correction?',
-        'Music plays unchanged. Measure again to restore cuts.', 'Remove',
-        destructive: true);
+    final sure = await _confirm(
+      context,
+      'Remove room correction?',
+      'Music plays unchanged. Measure again to restore cuts.',
+      'Remove',
+      destructive: true,
+    );
     if (!sure || !mounted) return;
     setState(() => _problem = _message = null);
     try {
@@ -120,7 +137,10 @@ class _RoomScreenState extends State<RoomScreen> {
     final token = await widget.c.receiver.tokenFor(widget.deck);
     if (token == null) throw RoomException('Pair with ${shownName(widget.deck.name)} first.');
     final info = await SyncClient(widget.deck, token: token, connect: const Duration(seconds: 5)).info();
-    final port = switch (info?['room']) { {'port': final num p} => p.toInt(), _ => null };
+    final port = switch (info?['room']) {
+      {'port': final num p} => p.toInt(),
+      _ => null,
+    };
     if (port == null) {
       throw RoomException('${shownName(widget.deck.name)} can\'t tune the room yet: it needs updating.');
     }
@@ -148,11 +168,10 @@ class _RoomScreenState extends State<RoomScreen> {
   void _fail(Object e) {
     if (!mounted) return;
     setState(() {
-      // the microphone refused: plain words, and Open Settings beside them (audit 2026-12-03: the person had to find
-      // Settings › flacmn › Microphone alone)
+      // the microphone refused: plain words, and Open Settings beside them
       _micRefused = e is PlatformException && e.code == 'denied';
       _problem = switch (e) {
-        PlatformException(code: 'denied') => 'Microphone: not allowed for flacmn.',
+        PlatformException(code: 'denied') => 'flacmn can\'t use the microphone.',
         RoomException(:final message) => message,
         SyncException(:final message) => message,
         PlatformException(:final message?) => message,
@@ -186,7 +205,7 @@ class _RoomScreenState extends State<RoomScreen> {
         mic = _mic;
       } on PlatformException catch (e) {
         if (e.code == 'denied') rethrow;
-        quiet = null;                 // no microphone (an emulator): fine for a simulated room, refused below if not
+        quiet = null; // no microphone (an emulator): fine for a simulated room, refused below if not
       }
       final s = _session = await client.start(model: mic?.model ?? '', source: mic?.source ?? '');
       if (s.simulated) {
@@ -198,7 +217,7 @@ class _RoomScreenState extends State<RoomScreen> {
       if (!mounted) return;
       setState(() {
         _step = _RoomStep.level;
-        _message = 'Room noise ${noise.toStringAsFixed(0)} dB: OK.';
+        _message = 'Room noise ${noise.toStringAsFixed(0)} dB, fine.';
       });
     } on Object catch (e) {
       if (mounted) setState(() => _step = _RoomStep.intro);
@@ -261,8 +280,8 @@ class _RoomScreenState extends State<RoomScreen> {
       }
       if (mounted) setState(() => _step = _RoomStep.position);
     } on RoomException catch (e) {
-      if (again && e.status == 422) _done = 0;                     // the two didn't agree: the first spot again
-      if (mounted) setState(() => _step = _RoomStep.position);   // that position can be done again
+      if (again && e.status == 422) _done = 0; // the two didn't agree: the first spot again
+      if (mounted) setState(() => _step = _RoomStep.position); // that position can be done again
       _fail(e);
     } on Object catch (e) {
       if (mounted) setState(() => _step = _RoomStep.position);
@@ -408,115 +427,173 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   Widget build(BuildContext context) => _Page(
-        c: widget.c, title: 'Tune your room', wash: _washColour(widget.c), clear: true,
-        body: Builder(builder: (context) {
-          final on = _inkIn(context);
-          final wash = _WashInk.washOf(context) ?? scr;
-          final s = _session;
-          Widget words(String t, {double size = 15, Color? colour}) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Text(t, style: TextStyle(fontSize: size, height: 1.35, color: colour ?? on)));
-          Widget button(String label, VoidCallback? press) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: on, foregroundColor: wash,
-                    minimumSize: const Size.fromHeight(48), shape: cornered),
-                onPressed: press,
-                child: Text(label, style: const TextStyle(fontFamily: font, fontSize: 16)),
-              ));
-          Widget busy(String label) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              child: Row(children: [
-                MnDots(width: 42, colour: on, label: label),
-                const SizedBox(width: 14),
-                Expanded(child: Text(label, style: TextStyle(fontSize: 15, color: on))),
-              ]));
-          return ListView(children: [
-            if (_problem != null) _Problem(_problem!),   // the wash's ink and the alert mark: the state red read 1.3:1 on a dark wash
+    c: widget.c,
+    title: 'Tune your room',
+    wash: _washColour(widget.c),
+    clear: true,
+    body: Builder(
+      builder: (context) {
+        final on = _inkIn(context);
+        final wash = _WashInk.washOf(context) ?? scr;
+        final s = _session;
+        Widget words(String t, {double size = 15, Color? colour}) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Text(
+            t,
+            style: TextStyle(fontSize: size, height: 1.35, color: colour ?? on),
+          ),
+        );
+        Widget button(String label, VoidCallback? press) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: on,
+              foregroundColor: wash,
+              minimumSize: const Size.fromHeight(48),
+              shape: cornered,
+            ),
+            onPressed: press,
+            child: Text(label, style: const TextStyle(fontFamily: font, fontSize: 16)),
+          ),
+        );
+        Widget busy(String label) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Row(
+            children: [
+              MnDots(width: 42, colour: on, label: label),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(label, style: TextStyle(fontSize: 15, color: on)),
+              ),
+            ],
+          ),
+        );
+        return ListView(
+          children: [
+            if (_problem != null)
+              _Problem(_problem!), // the wash's ink and the alert mark: the state red read 1.3:1 on a dark wash
             if (_problem != null && _micRefused)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Align(alignment: Alignment.centerLeft, child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: on, side: BorderSide(color: on, width: 1.2),
-                      minimumSize: const Size(44, 44), shape: cornered),
-                  onPressed: () => widget.c.audio.openSettings(),
-                  child: const Text('Open Settings'),
-                )),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: on,
+                      side: BorderSide(color: on, width: 1.2),
+                      minimumSize: const Size(44, 44),
+                      shape: cornered,
+                    ),
+                    onPressed: () => widget.c.audio.openSettings(),
+                    child: const Text('Open Settings'),
+                  ),
+                ),
               ),
             if (_message != null) words(_message!, size: 13, colour: _detailIn(context)),
             ...switch (_step) {
               _RoomStep.loading => [busy('Asking ${shownName(widget.deck.name)} for its room correction…')],
               _RoomStep.kept => _keptRows(context, _kept!, words, button),
               _RoomStep.intro => [
-                  words('${shownName(widget.deck.name)} plays a sweep at 5 spots round your seat; the phone listens. '
-                      'Cuts bass peaks below 300 Hz only.'),
-                  words('5 min. Usual volume, quiet room. Phone music pauses.', size: 13, colour: _detailIn(context)),
-                  button('Start', _begin),
-                ],
+                words(
+                  '${shownName(widget.deck.name)} plays a sweep at 5 spots round your seat; the phone listens. '
+                  'Cuts bass peaks below 300 Hz only.',
+                ),
+                words('5 min. Usual volume, quiet room. Phone music pauses.', size: 13, colour: _detailIn(context)),
+                button('Start', _begin),
+              ],
               _RoomStep.quiet => [busy('Listening to the room\'s quiet…')],
               _RoomStep.level => [
-                  const _Heading('Check the volume'),
-                  words(_level == null
+                const _Heading('Check the volume'),
+                words(
+                  _level == null
                       ? 'At your seat, ear height. ${shownName(widget.deck.name)} plays a 2 s sweep at its volume now.'
-                      : _level == 'up' ? 'Turn ${shownName(widget.deck.name)} up, then check again.'
-                      : 'Turn ${shownName(widget.deck.name)} down, then check again.', size: 17),
-                  button(_level == null ? 'Check volume' : 'Check again', _checkLevel),
-                ],
+                      : _level == 'up'
+                      ? 'Turn ${shownName(widget.deck.name)} up, then check again.'
+                      : 'Turn ${shownName(widget.deck.name)} down, then check again.',
+                  size: 17,
+                ),
+                button(_level == null ? 'Check volume' : 'Check again', _checkLevel),
+              ],
               _RoomStep.levelling => [busy('Checking the volume…')],
               _RoomStep.position => [
-                  const _Heading('Where to hold the phone'),
-                  words(_repeatNext
-                      ? 'Position 1 again'.toUpperCase()
-                      : 'Position ${_done + 1} of ${s?.positions ?? 5}'.toUpperCase(), size: 12, colour: _detailIn(context)),
-                  words(_repeatNext
+                const _Heading('Where to hold the phone'),
+                words(
+                  _repeatNext ? 'Position 1 again' : 'Position ${_done + 1} of ${s?.positions ?? 5}',
+                  size: 12,
+                  colour: _detailIn(context),
+                ),
+                words(
+                  _repeatNext
                       ? 'The same spot, held still: checks the hold.'
-                      : _roomSpots[_done.clamp(0, _roomSpots.length - 1)], size: 17),
-                  button('Measure', _measure),
-                ],
+                      : _roomSpots[_done.clamp(0, _roomSpots.length - 1)],
+                  size: 17,
+                ),
+                button('Measure', _measure),
+              ],
               _RoomStep.measuring => [
-                  busy(_repeatNext ? 'Measuring position 1 again… Keep still.'
-                      : 'Measuring ${_done + 1} of ${s?.positions ?? 5}… Keep still.'),
-                ],
+                busy(
+                  _repeatNext
+                      ? 'Measuring position 1 again… Keep still.'
+                      : 'Measuring ${_done + 1} of ${s?.positions ?? 5}… Keep still.',
+                ),
+              ],
               _RoomStep.after => [
-                  const _Heading('Measure with the cuts'),
-                  words(_roomSpots.first, size: 17),
-                  button('Measure', _measureAfter),
-                ],
+                const _Heading('Measure with the cuts'),
+                words(_roomSpots.first, size: 17),
+                button('Measure', _measureAfter),
+              ],
               _RoomStep.afterMeasuring => [busy('Measuring with the cuts… Keep still.')],
               _RoomStep.ab => _abRows(context, words, button),
               _RoomStep.working => [busy('Working out the cuts…')],
               _RoomStep.result => _resultRows(context, _result!, words, button),
             },
-          ]);
-        }),
-      );
+          ],
+        );
+      },
+    ),
+  );
 
-  List<Widget> _resultRows(BuildContext context, RoomResult r, Widget Function(String, {double size, Color? colour}) words,
-      Widget Function(String, VoidCallback?) button) {
+  List<Widget> _resultRows(
+    BuildContext context,
+    RoomResult r,
+    Widget Function(String, {double size, Color? colour}) words,
+    Widget Function(String, VoidCallback?) button,
+  ) {
     final on = _inkIn(context);
     final measured = r.seatAfter != null;
     return [
       ..._shown(context, r, words),
       if (r.cuts.isNotEmpty && !measured)
-        button('Measure with the cuts', () => setState(() {
-          _problem = _message = null;
-          _step = _RoomStep.after;
-        }))
+        button(
+          'Measure with the cuts',
+          () => setState(() {
+            _problem = _message = null;
+            _step = _RoomStep.after;
+          }),
+        )
       else if (r.cuts.isNotEmpty && !_applied) ...[
         button('Compare by ear', _startAb),
-        TextButton(onPressed: () => _apply(true),
-            child: Text('Keep the cuts without comparing', style: TextStyle(color: on))),
+        TextButton(
+          onPressed: () => _apply(true),
+          child: Text('Keep the cuts without comparing', style: TextStyle(color: on)),
+        ),
       ] else if (r.cuts.isNotEmpty)
         button('Switch the correction off', () => _apply(false)),
       words('On: filtered below 300 Hz. Off: unchanged.', size: 12, colour: _detailIn(context)),
-      TextButton(onPressed: _begin, child: Text('Measure again', style: TextStyle(color: _inkIn(context)))),
+      TextButton(
+        onPressed: _begin,
+        child: Text('Measure again', style: TextStyle(color: _inkIn(context))),
+      ),
     ];
   }
 
   /// The blind A/B: A and B switch the deck between the music with and without the cuts (which is which is kept on
   /// the deck); picking one reveals it, and the cuts stay on only if it was the corrected one.
-  List<Widget> _abRows(BuildContext context, Widget Function(String, {double size, Color? colour}) words,
-      Widget Function(String, VoidCallback?) button) {
+  List<Widget> _abRows(
+    BuildContext context,
+    Widget Function(String, {double size, Color? colour}) words,
+    Widget Function(String, VoidCallback?) button,
+  ) {
     final on = _inkIn(context), wash = _WashInk.washOf(context) ?? scr;
     final picked = _abPicked;
     if (picked != null) {
@@ -524,30 +601,58 @@ class _RoomScreenState extends State<RoomScreen> {
         words(picked.kept ? 'Kept: correction on.' : 'Correction off.', size: 17),
         words('Corrected side: ${picked.corrected}.', size: 13, colour: _detailIn(context)),
         if (_result case final r?) ..._shown(context, r, words),
-        TextButton(onPressed: _begin, child: Text('Measure again', style: TextStyle(color: on))),
+        TextButton(
+          onPressed: _begin,
+          child: Text('Measure again', style: TextStyle(color: on)),
+        ),
       ];
     }
-    Widget side(String s) => Expanded(child: Padding(
+    Widget side(String s) => Expanded(
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Semantics(
           selected: _abSide == s,
           child: _abSide == s
               ? FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: on, foregroundColor: wash,
-                      minimumSize: const Size.fromHeight(72), shape: cornered),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: on,
+                    foregroundColor: wash,
+                    minimumSize: const Size.fromHeight(72),
+                    shape: cornered,
+                  ),
                   onPressed: () {},
-                  child: Text(s, style: const TextStyle(fontFamily: font, fontSize: 28, fontWeight: FontWeight.w700)))
+                  child: Text(
+                    s,
+                    style: const TextStyle(fontFamily: font, fontSize: 28, fontWeight: FontWeight.w700),
+                  ),
+                )
               : OutlinedButton(
-                  style: OutlinedButton.styleFrom(foregroundColor: on, side: BorderSide(color: on, width: 1.2),
-                      minimumSize: const Size.fromHeight(72), shape: cornered),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: on,
+                    side: BorderSide(color: on, width: 1.2),
+                    minimumSize: const Size.fromHeight(72),
+                    shape: cornered,
+                  ),
                   onPressed: () => _abPlay(s),
-                  child: Text(s, style: const TextStyle(fontFamily: font, fontSize: 28, fontWeight: FontWeight.w700))),
-        )));
+                  child: Text(
+                    s,
+                    style: const TextStyle(fontFamily: font, fontSize: 28, fontWeight: FontWeight.w700),
+                  ),
+                ),
+        ),
+      ),
+    );
     return [
       const _Heading('Compare by ear'),
-      words('Music with steady bass on ${shownName(widget.deck.name)}. Switch between A and B at your seat; '
-          'don\'t look at the Deck\'s screen.', size: 15),
-      Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 16), child: Row(children: [side('A'), side('B')])),
+      words(
+        'Music with steady bass on ${shownName(widget.deck.name)}. Switch between A and B at your seat; '
+        'don\'t look at the Deck\'s screen.',
+        size: 15,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+        child: Row(children: [side('A'), side('B')]),
+      ),
       if (_abSide != null) ...[
         button('A sounds better', () => _abPick('A')),
         button('B sounds better', () => _abPick('B')),
@@ -558,8 +663,12 @@ class _RoomScreenState extends State<RoomScreen> {
 
   /// The correction the deck keeps: on or off, when it was measured, and its result as it was then (its cuts alone
   /// for one kept before the deck kept results).
-  List<Widget> _keptRows(BuildContext context, RoomCurrent k, Widget Function(String, {double size, Color? colour}) words,
-      Widget Function(String, VoidCallback?) button) {
+  List<Widget> _keptRows(
+    BuildContext context,
+    RoomCurrent k,
+    Widget Function(String, {double size, Color? colour}) words,
+    Widget Function(String, VoidCallback?) button,
+  ) {
     final on = _inkIn(context);
     final when = k.measured == null ? '' : ' Measured ${_day(k.measured!)}.';
     return [
@@ -571,69 +680,104 @@ class _RoomScreenState extends State<RoomScreen> {
         for (final c in k.cuts) _cutRow(c),
       ],
       k.on ? button('Switch it off', () => _switch(false)) : button('Switch it on', () => _switch(true)),
-      TextButton(onPressed: _begin, child: Text('Measure again', style: TextStyle(color: on))),
-      TextButton(onPressed: _remove, child: Text('Remove room correction', style: TextStyle(color: on))),
+      TextButton(
+        onPressed: _begin,
+        child: Text('Measure again', style: TextStyle(color: on)),
+      ),
+      TextButton(
+        onPressed: _remove,
+        child: Text('Remove room correction', style: TextStyle(color: on)),
+      ),
     ];
   }
 
-  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
-    'October', 'November', 'December'];
+  static const _months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
   static String _day(DateTime d) {
     final now = DateTime.now();
     return '${d.day} ${_months[d.month - 1]}${d.year == now.year ? '' : ' ${d.year}'}';
   }
 
   Widget _cutRow(RoomCut c) => _Row(
-        title: '${c.freq.toStringAsFixed(0)} Hz',
-        detail: 'down ${(-c.gain).toStringAsFixed(1)} dB · width Q ${c.q.toStringAsFixed(1)}',
-      );
+    title: '${c.freq.toStringAsFixed(0)} Hz',
+    detail: 'down ${(-c.gain).toStringAsFixed(1)} dB · width Q ${c.q.toStringAsFixed(1)}',
+  );
 
   /// The curves before and after, the summary, the cuts and the room report.
   List<Widget> _shown(BuildContext context, RoomResult r, Widget Function(String, {double size, Color? colour}) words) {
     final on = _inkIn(context);
     final flat = r.flatness;
-    final mean = flat.isEmpty ? null : (
-      before: flat.map((f) => f.before).reduce((a, b) => a + b) / flat.length,
-      after: flat.map((f) => f.after).reduce((a, b) => a + b) / flat.length,
-    );
+    final mean = flat.isEmpty
+        ? null
+        : (
+            before: flat.map((f) => f.before).reduce((a, b) => a + b) / flat.length,
+            after: flat.map((f) => f.after).reduce((a, b) => a + b) / flat.length,
+          );
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
         child: Semantics(
           label: 'The bass at your seat before and after the cuts',
-          child: SizedBox(height: 200, width: double.infinity,
-              child: CustomPaint(painter: _RoomCurves(r, ink: on, soft: _detailIn(context),
-                  text: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5)))),
+          child: SizedBox(
+            height: 200,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _RoomCurves(
+                r,
+                ink: on,
+                soft: _detailIn(context),
+                text: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5),
+              ),
+            ),
+          ),
         ),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Row(children: [
-          Container(width: 14, height: 2, color: _detailIn(context)),
-          const SizedBox(width: 6),
-          Text('Now', style: TextStyles.label.copyWith(color: _detailIn(context))),
-          const SizedBox(width: 16),
-          Container(width: 14, height: 3, color: on),
-          const SizedBox(width: 6),
-          Text(r.seatAfter != null ? 'With the cuts, measured' : 'With the cuts', style: TextStyles.label.copyWith(color: on)),
-        ]),
+        child: Row(
+          children: [
+            Container(width: 14, height: 2, color: _detailIn(context)),
+            const SizedBox(width: 6),
+            Text('Now', style: TextStyles.label.copyWith(color: _detailIn(context))),
+            const SizedBox(width: 16),
+            Container(width: 14, height: 3, color: on),
+            const SizedBox(width: 6),
+            Text(
+              r.seatAfter != null ? 'With the cuts, measured' : 'With the cuts',
+              style: TextStyles.label.copyWith(color: on),
+            ),
+          ],
+        ),
       ),
       if (r.lowHz case final low? when low > 20.5)
-        words('Corrected from ${low.toStringAsFixed(0)} Hz: below that this phone\'s microphone isn\'t trusted.',
-            size: 13, colour: _detailIn(context)),
-      if (r.seatFlatness case final f?)
-        words('Measured at your seat with the cuts: ${_flatter(f)}.', size: 15),
+        words(
+          'Corrected from ${low.toStringAsFixed(0)} Hz: below that this phone\'s microphone isn\'t trusted.',
+          size: 13,
+          colour: _detailIn(context),
+        ),
+      if (r.seatFlatness case final f?) words('Measured at your seat with the cuts: ${_flatter(f)}.', size: 15),
       if (r.cuts.isEmpty)
-        words('Bass already even: nothing to cut.')
+        words('Bass is already even. Nothing to cut.')
       else ...[
-        words('${r.cuts.length} peak${r.cuts.length == 1 ? '' : 's'} to cut${mean == null ? '' : ': ${_flatter(mean)}'}.'),
+        words(
+          '${r.cuts.length} peak${r.cuts.length == 1 ? '' : 's'} to cut${mean == null ? '' : ': ${_flatter(mean)}'}.',
+        ),
         const _Heading('The cuts'),
         for (final c in r.cuts) _cutRow(c),
       ],
-      if (r.sentences.isNotEmpty) ...[
-        const _Heading('Your room'),
-        for (final t in r.sentences) words(t, size: 13),
-      ],
+      if (r.sentences.isNotEmpty) ...[const _Heading('Your room'), for (final t in r.sentences) words(t, size: 13)],
     ];
   }
 
@@ -647,7 +791,7 @@ class _RoomCurves extends CustomPainter {
   _RoomCurves(this.r, {required this.ink, required this.soft, this.text = TextScaler.noScaling});
   final RoomResult r;
   final Color ink, soft;
-  final TextScaler text;        // the labels grow with the text size, to 1.5x (audit 2026-12-03, P3-1)
+  final TextScaler text; // the labels grow with the text size, to 1.5x
 
   static const lo = 20.0, hi = 2000.0, range = 15.0;
 
@@ -661,9 +805,15 @@ class _RoomCurves extends CustomPainter {
       ..color = soft.withValues(alpha: 0.3)
       ..strokeWidth = 1;
     void label(String t, Offset at, {bool right = false}) {
-      // 11 pt, the floor for a label (HIG; 10 until the audit of 2026-12-03, P3-1)
-      final tp = TextPainter(text: TextSpan(text: t, style: TextStyles.label.copyWith(color: soft, fontSize: 11)),
-          textScaler: text, textDirection: TextDirection.ltr)..layout();
+      // 11 pt, the floor for a label (HIG)
+      final tp = TextPainter(
+        text: TextSpan(
+          text: t,
+          style: TextStyles.label.copyWith(color: soft, fontSize: 11),
+        ),
+        textScaler: text,
+        textDirection: TextDirection.ltr,
+      )..layout();
       tp.paint(canvas, right ? at - Offset(tp.width, tp.height / 2) : at);
     }
 
@@ -689,15 +839,21 @@ class _RoomCurves extends CustomPainter {
     }
 
     final seat = r.seatBefore != null && r.seatAfter != null;
-    canvas.drawPath(curve(seat ? r.seatBefore! : r.before), Paint()
-      ..color = soft
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5);
-    canvas.drawPath(curve(seat ? r.seatAfter! : r.after), Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(
+      curve(seat ? r.seatBefore! : r.before),
+      Paint()
+        ..color = soft
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+    canvas.drawPath(
+      curve(seat ? r.seatAfter! : r.after),
+      Paint()
+        ..color = ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override

@@ -19,11 +19,13 @@ void main() {
   final calls = <MethodCall>[];
   setUp(() {
     calls.clear();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async {
-      calls.add(call);
-      return null;
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flacmn_audio'),
+      (call) async {
+        calls.add(call);
+        return null;
+      },
+    );
   });
 
   test('there is no EQ: the library has no eq.dart and Settings no EQ row', () {
@@ -38,13 +40,22 @@ void main() {
     final semantics = tester.ensureSemantics();
     final songs = [for (var i = 1; i <= 8; i++) 's$i'];
     final c = Collection(random: math.Random(3))..library = Library('', [album('X', songs)]);
-    await tester.pumpWidget(MaterialApp(theme: theme(), home: AlbumScreen(c: c, album: c.library.albums.first)));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: AlbumScreen(c: c, album: c.library.albums.first),
+      ),
+    );
     await tester.pump();
     await tester.scrollUntilVisible(find.text('Play'), 200);
     expect(find.text('Play'), findsOneWidget);
     expect(find.bySemanticsLabel('Shuffle X'), findsOneWidget);
-    await tester.tap(find.ancestor(of: find.byWidgetPredicate((w) => w is SpcIcon && w.glyph == Glyph.shuffle),
-        matching: find.byType(OutlinedButton)));
+    await tester.tap(
+      find.ancestor(
+        of: find.byWidgetPredicate((w) => w is SpcIcon && w.glyph == Glyph.shuffle),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
     await tester.pump();
     expect(c.shuffle, isTrue);

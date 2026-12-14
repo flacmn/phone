@@ -17,10 +17,14 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 
 const code = String.fromEnvironment('FLACMN_CODE');
-const port = int.fromEnvironment('FLACMN_PORT');   // which computer, when more than one flacmn is advertising
+const port = int.fromEnvironment('FLACMN_PORT'); // which computer, when more than one flacmn is advertising
 
-Future<void> waitFor(WidgetTester tester, bool Function() ok, String what,
-    {Duration timeout = const Duration(seconds: 20)}) async {
+Future<void> waitFor(
+  WidgetTester tester,
+  bool Function() ok,
+  String what, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
   final end = DateTime.now().add(timeout);
   while (!ok()) {
     if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
@@ -39,7 +43,7 @@ void main() {
     final r = Receiver(c)..look();
     addTearDown(r.dispose);
     final from = Directory(r.into);
-    if (from.existsSync()) from.deleteSync(recursive: true);   // a clean copy each run
+    if (from.existsSync()) from.deleteSync(recursive: true); // a clean copy each run
 
     bool wanted(Computer k) => port == 0 || k.port == port;
     await waitFor(tester, () => r.computers.any(wanted), 'Bonjour to find the computer');
@@ -57,8 +61,11 @@ void main() {
         expect(File(p.join(r.into, a.dir, f.path)).lengthSync(), f.size, reason: '${a.dir}/${f.path}');
       }
     }
-    expect(from.listSync(recursive: true).where((e) => p.basename(e.path).startsWith('.')), isEmpty,
-        reason: 'no .part files left behind');
+    expect(
+      from.listSync(recursive: true).where((e) => p.basename(e.path).startsWith('.')),
+      isEmpty,
+      reason: 'no .part files left behind',
+    );
 
     final got = {
       for (final a in c.library.albums)
@@ -76,7 +83,7 @@ void main() {
     expect(got['Studio Master (MP3 320)']?.$3, 2);
 
     final before = r.have.values.fold(0, (s, n) => s + n);
-    await r.receiveAll();                    // again: everything is there, nothing is copied
+    await r.receiveAll(); // again: everything is there, nothing is copied
     expect(r.have.values.fold(0, (s, n) => s + n), before);
 
     final aac = c.library.albums.indexWhere((a) => a.dir.endsWith('(AAC 256)'));
