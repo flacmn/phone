@@ -1,7 +1,7 @@
 # flacmn™ (phone)
 
 flacmn for iOS and Android is a music player for the files on your phone. It shows each album's quality (Hi-res,
-Lossless or Compressed, and the format), draws the song's waveform as the scrubber, and receives albums from desktop
+Lossless or Compressed, and the format), shows the song's waveform as the scrubber, and receives albums from desktop
 flacmn over Wi-Fi.
 
 It is built with Flutter. The audio engine, music folders and tag reading are native, in the local plugin
