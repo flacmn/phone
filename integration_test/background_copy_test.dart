@@ -16,7 +16,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-const from = String.fromEnvironment('FLACMN_COPY_FROM'), code = String.fromEnvironment('FLACMN_COPY_CODE'),
+const from = String.fromEnvironment('FLACMN_COPY_FROM'),
+    code = String.fromEnvironment('FLACMN_COPY_CODE'),
     title = String.fromEnvironment('FLACMN_COPY_ALBUM');
 
 void main() {
@@ -33,13 +34,17 @@ void main() {
     print('FLACMN: copying ${album.files.length} files, ${album.size} bytes');
     final start = DateTime.now();
     var shown = 0;
-    await client.download(album, into, progress: (done, total) {
-      final tenth = done * 10 ~/ total;
-      if (tenth > shown) {
-        shown = tenth;
-        print('FLACMN: ${tenth * 10} % at ${DateTime.now().difference(start).inSeconds} s');
-      }
-    });
+    await client.download(
+      album,
+      into,
+      progress: (done, total) {
+        final tenth = done * 10 ~/ total;
+        if (tenth > shown) {
+          shown = tenth;
+          print('FLACMN: ${tenth * 10} % at ${DateTime.now().difference(start).inSeconds} s');
+        }
+      },
+    );
     print('FLACMN: done in ${DateTime.now().difference(start).inSeconds} s');
     expect(SyncClient.present(album, into), album.size);
     expect(Directory(into).listSync(recursive: true).where((e) => e.path.endsWith('.part')), isEmpty);

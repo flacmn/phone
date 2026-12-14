@@ -15,7 +15,7 @@ import 'receive.dart';
 class RoomException implements Exception {
   RoomException(this.message, {this.status = 0});
   final String message;
-  final int status;      // 401: pair again; 409: a step out of order; 422: too loud, or the recording was unusable
+  final int status; // 401: pair again; 409: a step out of order; 422: too loud, or the recording was unusable
 
   bool get tooLoud => status == 422;
 
@@ -25,19 +25,30 @@ class RoomException implements Exception {
 
 /// What a session asks of the phone (`POST /room/session`).
 class RoomSession {
-  const RoomSession({required this.positions, required this.rate, required this.quietSeconds,
-      required this.playSeconds, this.levelSeconds = 3.5, this.repeat = false, this.simulated = false});
+  const RoomSession({
+    required this.positions,
+    required this.rate,
+    required this.quietSeconds,
+    required this.playSeconds,
+    this.levelSeconds = 3.5,
+    this.repeat = false,
+    this.simulated = false,
+  });
   final int positions, rate;
-  final double quietSeconds, playSeconds;   // how long to record the quiet; how long the deck takes to play a sweep
-  final double levelSeconds;                 // how long the level check's short sweep takes
-  final bool repeat;                         // the first spot is measured twice (a deck that checks the hold)
-  final bool simulated;                      // a simulated room (no speaker): the deck gives the recordings
+  final double quietSeconds, playSeconds; // how long to record the quiet; how long the deck takes to play a sweep
+  final double levelSeconds; // how long the level check's short sweep takes
+  final bool repeat; // the first spot is measured twice (a deck that checks the hold)
+  final bool simulated; // a simulated room (no speaker): the deck gives the recordings
 
   static RoomSession fromJson(Map<String, Object?> j) => RoomSession(
-      positions: (j['positions'] as num).toInt(), rate: (j['rate'] as num).toInt(),
-      quietSeconds: (j['quiet_seconds'] as num?)?.toDouble() ?? 3, playSeconds: (j['play_seconds'] as num?)?.toDouble() ?? 9.5,
-      levelSeconds: (j['level_seconds'] as num?)?.toDouble() ?? 3.5, repeat: j['repeat'] == true,
-      simulated: j['simulated'] == true);
+    positions: (j['positions'] as num).toInt(),
+    rate: (j['rate'] as num).toInt(),
+    quietSeconds: (j['quiet_seconds'] as num?)?.toDouble() ?? 3,
+    playSeconds: (j['play_seconds'] as num?)?.toDouble() ?? 9.5,
+    levelSeconds: (j['level_seconds'] as num?)?.toDouble() ?? 3.5,
+    repeat: j['repeat'] == true,
+    simulated: j['simulated'] == true,
+  );
 }
 
 /// One proposed cut: a peaking filter at [freq] Hz, [gain] dB (always below 0), of width [q].
@@ -46,15 +57,26 @@ typedef RoomCut = ({double freq, double gain, double q});
 /// The result (`GET /room/result`): the curves at 1/6 octave, 0 dB at the speakers' own level in 200 Hz–2 kHz, the
 /// cuts, how much flatter each position gets, and the room report.
 class RoomResult {
-  const RoomResult({required this.freqs, required this.before, required this.after, required this.cuts,
-      required this.flatness, required this.notes, required this.report, required this.complete,
-      this.lowHz, this.seatBefore, this.seatAfter, this.seatFlatness});
+  const RoomResult({
+    required this.freqs,
+    required this.before,
+    required this.after,
+    required this.cuts,
+    required this.flatness,
+    required this.notes,
+    required this.report,
+    required this.complete,
+    this.lowHz,
+    this.seatBefore,
+    this.seatAfter,
+    this.seatFlatness,
+  });
   final List<double> freqs, before, after;
-  final double? lowHz;                       // the lowest note this phone's microphone could be trusted with
-  final List<double>? seatBefore, seatAfter;  // the seat measured without and with the cuts (measured, not worked out)
+  final double? lowHz; // the lowest note this phone's microphone could be trusted with
+  final List<double>? seatBefore, seatAfter; // the seat measured without and with the cuts (measured, not worked out)
   final ({double before, double after})? seatFlatness;
   final List<RoomCut> cuts;
-  final List<({double before, double after})> flatness;   // RMS dB from flat over 20–300 Hz, each position
+  final List<({double before, double after})> flatness; // RMS dB from flat over 20–300 Hz, each position
   final List<String> notes;
   final Map<String, Object?> report;
   final bool complete;
@@ -62,33 +84,39 @@ class RoomResult {
   static List<double> _nums(Object? l) => [for (final v in l as List? ?? const []) (v as num).toDouble()];
 
   static RoomResult fromJson(Map<String, Object?> j) => RoomResult(
-        freqs: _nums(j['freqs']), before: _nums(j['before']), after: _nums(j['after']),
-        cuts: [
-          for (final f in j['filters'] as List? ?? const [])
-            (freq: ((f as Map)['freq'] as num).toDouble(), gain: (f['gain'] as num).toDouble(), q: (f['q'] as num).toDouble()),
-        ],
-        flatness: [
-          for (final f in j['flatness'] as List? ?? const [])
-            (before: ((f as Map)['before'] as num).toDouble(), after: (f['after'] as num).toDouble()),
-        ],
-        notes: [for (final n in j['notes'] as List? ?? const []) '$n'],
-        report: Map<String, Object?>.from(j['report'] as Map? ?? const {}),
-        complete: j['complete'] == true,
-        lowHz: (j['low_hz'] as num?)?.toDouble(),
-        seatBefore: j['measured_after'] is Map ? _nums((j['measured_after'] as Map)['before']) : null,
-        seatAfter: j['measured_after'] is Map ? _nums((j['measured_after'] as Map)['after']) : null,
-        seatFlatness: switch (j['measured_after']) {
-          {'flatness': {'before': final num b, 'after': final num a}} => (before: b.toDouble(), after: a.toDouble()),
-          _ => null,
-        },
-      );
+    freqs: _nums(j['freqs']),
+    before: _nums(j['before']),
+    after: _nums(j['after']),
+    cuts: [
+      for (final f in j['filters'] as List? ?? const [])
+        (
+          freq: ((f as Map)['freq'] as num).toDouble(),
+          gain: (f['gain'] as num).toDouble(),
+          q: (f['q'] as num).toDouble(),
+        ),
+    ],
+    flatness: [
+      for (final f in j['flatness'] as List? ?? const [])
+        (before: ((f as Map)['before'] as num).toDouble(), after: (f['after'] as num).toDouble()),
+    ],
+    notes: [for (final n in j['notes'] as List? ?? const []) '$n'],
+    report: Map<String, Object?>.from(j['report'] as Map? ?? const {}),
+    complete: j['complete'] == true,
+    lowHz: (j['low_hz'] as num?)?.toDouble(),
+    seatBefore: j['measured_after'] is Map ? _nums((j['measured_after'] as Map)['before']) : null,
+    seatAfter: j['measured_after'] is Map ? _nums((j['measured_after'] as Map)['after']) : null,
+    seatFlatness: switch (j['measured_after']) {
+      {'flatness': {'before': final num b, 'after': final num a}} => (before: b.toDouble(), after: a.toDouble()),
+      _ => null,
+    },
+  );
 
   /// The room report's sentences worth showing: its character, then its tips.
   List<String> get sentences => [
-        if (report['character'] case {'text': final String t} when t.isNotEmpty) t,
-        for (final t in report['tips'] as List? ?? const [])
-          if (t is Map && t['text'] is String) t['text'] as String else if (t is String) t,
-      ];
+    if (report['character'] case {'text': final String t} when t.isNotEmpty) t,
+    for (final t in report['tips'] as List? ?? const [])
+      if (t is Map && t['text'] is String) t['text'] as String else if (t is String) t,
+  ];
 }
 
 /// The correction the deck keeps (`GET /room/current`): whether there is one, whether it is on, when it was measured,
@@ -104,10 +132,15 @@ class RoomCurrent {
     final r = j['result'];
     final m = j['measured'];
     return RoomCurrent(
-      saved: j['saved'] == true, on: j['on'] == true,
+      saved: j['saved'] == true,
+      on: j['on'] == true,
       cuts: [
         for (final f in j['filters'] as List? ?? const [])
-          (freq: ((f as Map)['freq'] as num).toDouble(), gain: (f['gain'] as num).toDouble(), q: (f['q'] as num).toDouble()),
+          (
+            freq: ((f as Map)['freq'] as num).toDouble(),
+            gain: (f['gain'] as num).toDouble(),
+            q: (f['q'] as num).toDouble(),
+          ),
       ],
       measured: m is num ? DateTime.fromMillisecondsSinceEpoch((m * 1000).round()) : null,
       result: r is Map ? RoomResult.fromJson(Map<String, Object?>.from(r)) : null,
@@ -130,8 +163,8 @@ Uint8List wavFile(Uint8List pcm16, int rate) {
   tag(8, 'WAVE');
   tag(12, 'fmt ');
   b.setUint32(16, 16, Endian.little);
-  b.setUint16(20, 1, Endian.little);             // PCM
-  b.setUint16(22, 1, Endian.little);             // mono
+  b.setUint16(20, 1, Endian.little); // PCM
+  b.setUint16(22, 1, Endian.little); // mono
   b.setUint32(24, rate, Endian.little);
   b.setUint32(28, rate * 2, Endian.little);
   b.setUint16(32, 2, Endian.little);
@@ -154,8 +187,14 @@ class RoomClient {
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri(scheme: 'http', host: deck.host, port: port, path: path, queryParameters: query);
 
-  Future<Object?> _call(String method, String path,
-      {Object? json, Uint8List? wav, Map<String, String>? query, Duration wait = const Duration(seconds: 20)}) async {
+  Future<Object?> _call(
+    String method,
+    String path, {
+    Object? json,
+    Uint8List? wav,
+    Map<String, String>? query,
+    Duration wait = const Duration(seconds: 20),
+  }) async {
     final HttpClientResponse res;
     final String text;
     try {
@@ -163,7 +202,7 @@ class RoomClient {
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       final body = wav ?? (json == null ? Uint8List(0) : utf8.encode(jsonEncode(json)));
       req.headers.contentType = wav != null ? ContentType('audio', 'wav') : ContentType.json;
-      req.contentLength = body.length;          // not chunked: the deck's server (Python's) reads by length only
+      req.contentLength = body.length; // not chunked: the deck's server (Python's) reads by length only
       req.add(body);
       res = await req.close().timeout(wait);
       text = await utf8.decodeStream(res).timeout(wait);
@@ -195,15 +234,24 @@ class RoomClient {
   /// Start a session of [positions] spots (the deck's own number when null), saying which phone and microphone
   /// source measure, so a phone that measures badly can be told apart later.
   Future<RoomSession> start({int? positions, String model = '', String source = '', bool repeat = true}) async =>
-      RoomSession.fromJson(_map(await _call('POST', '/room/session', json: {
-        'positions': ?positions,
-        'repeat': repeat,
-        if (model.isNotEmpty || source.isNotEmpty) 'phone': {'model': model, 'source': source},
-      })));
+      RoomSession.fromJson(
+        _map(
+          await _call(
+            'POST',
+            '/room/session',
+            json: {
+              'positions': ?positions,
+              'repeat': repeat,
+              if (model.isNotEmpty || source.isNotEmpty) 'phone': {'model': model, 'source': source},
+            },
+          ),
+        ),
+      );
 
   /// The room's quiet, recorded first. Answers the noise level in dB.
   Future<double> quiet(Uint8List wav) async =>
-      ((_map(await _call('POST', '/room/recording', wav: wav, query: {'kind': 'quiet'})))['noise_db'] as num).toDouble();
+      ((_map(await _call('POST', '/room/recording', wav: wav, query: {'kind': 'quiet'})))['noise_db'] as num)
+          .toDouble();
 
   /// Play the sweep for the next position; answers once it, and the room's echo, have ended (about 9.5 s).
   /// [repeat]: the deck wants the first spot again, to check the phone is held still.
@@ -217,8 +265,9 @@ class RoomClient {
 
   /// The level check's recording: [verdict] is up, down or good, [message] the sentence to show.
   Future<({String verdict, String message})> levelRecording(Uint8List wav) async {
-    final j = _map(await _call('POST', '/room/recording', wav: wav, query: {'kind': 'level'},
-        wait: const Duration(seconds: 60)));
+    final j = _map(
+      await _call('POST', '/room/recording', wav: wav, query: {'kind': 'level'}, wait: const Duration(seconds: 60)),
+    );
     return (verdict: '${j['verdict']}', message: '${j['message'] ?? ''}');
   }
 
@@ -242,9 +291,14 @@ class RoomClient {
   /// The recording of the sweep just played. Throws [RoomException] with [RoomException.tooLoud] when the room was
   /// too loud, or when the first spot measured twice didn't agree: that position can be done again.
   Future<({int position, int of, double snr})> sweep(Uint8List wav) async {
-    final j = _map(await _call('POST', '/room/recording', wav: wav, query: {'kind': 'sweep'},
-        wait: const Duration(seconds: 60)));
-    return (position: (j['position'] as num).toInt(), of: (j['of'] as num).toInt(), snr: (j['snr_db'] as num).toDouble());
+    final j = _map(
+      await _call('POST', '/room/recording', wav: wav, query: {'kind': 'sweep'}, wait: const Duration(seconds: 60)),
+    );
+    return (
+      position: (j['position'] as num).toInt(),
+      of: (j['of'] as num).toInt(),
+      snr: (j['snr_db'] as num).toDouble(),
+    );
   }
 
   Future<RoomResult> result() async =>
@@ -282,7 +336,9 @@ class RoomClient {
     final res = await req.close();
     final b = BytesBuilder(copy: false);
     await res.forEach(b.add);
-    if (res.statusCode != 200) throw RoomException('No simulated recording (${res.statusCode}).', status: res.statusCode);
+    if (res.statusCode != 200) {
+      throw RoomException('No simulated recording (${res.statusCode}).', status: res.statusCode);
+    }
     return b.takeBytes();
   }
 

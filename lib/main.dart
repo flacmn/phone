@@ -14,14 +14,21 @@ Future<void> main() async {
   // edge to edge on Android, as on the iPhone: the pages and the playing bar run under see-through system bars (each
   // screen sets their icons light or dark for what's under them)
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent,
-      systemNavigationBarColor: Colors.transparent, systemNavigationBarContrastEnforced: false));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    ),
+  );
   final c = Collection();
   // the last wash's colour, so the screens open in it
   await c.loadWash();
   // the bundled faces' licences, in Settings › Licences
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['TeX Gyre Heros'], await rootBundle.loadString('assets/fonts/GUST-FONT-LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'TeX Gyre Heros',
+    ], await rootBundle.loadString('assets/fonts/GUST-FONT-LICENSE.txt'));
     yield LicenseEntryWithLineBreaks(['IBM Plex Mono'], await rootBundle.loadString('assets/fonts/IBM-PLEX-OFL.txt'));
   });
   c.start();
@@ -33,6 +40,10 @@ class FlacmnApp extends StatelessWidget {
   final Collection c;
 
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp(title: 'flacmn', debugShowCheckedModeBanner: false, theme: theme(), home: Home(c: c));
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'flacmn',
+    debugShowCheckedModeBanner: false,
+    theme: theme(),
+    home: Home(c: c),
+  );
 }

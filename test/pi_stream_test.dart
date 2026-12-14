@@ -23,13 +23,34 @@ void main() {
     expect(albums, isNotEmpty);
     // the parts of the desktop's protocol the player doesn't have are left out quietly
     await client.have([]);
-    // plays and playlists of its songs it keeps (since 2026-11-26, flacmn-pi phonesync.py)
+    // plays and playlists of its songs it keeps (flacmn-pi phonesync.py)
     final song = {'dir': albums.first.dir, 'path': albums.first.tracks.first.path};
-    expect(await client.plays([{...song, 'at': 1792000000}]), 1);
-    expect(await client.plays([{...song, 'at': 1792000000}]), 0);
-    final lists = await client.playlists([{'name': 'Late night', 'updated': 1792000000, 'tracks': [song]}]);
+    expect(
+      await client.plays([
+        {...song, 'at': 1792000000},
+      ]),
+      1,
+    );
+    expect(
+      await client.plays([
+        {...song, 'at': 1792000000},
+      ]),
+      0,
+    );
+    final lists = await client.playlists([
+      {
+        'name': 'Late night',
+        'updated': 1792000000,
+        'tracks': [song],
+      },
+    ]);
     expect(lists!.single['name'], 'Late night');
-    expect(await client.playlists([{'id': lists.single['id'], 'deleted': true, 'updated': 1792000001}]), isEmpty);
+    expect(
+      await client.playlists([
+        {'id': lists.single['id'], 'deleted': true, 'updated': 1792000001},
+      ]),
+      isEmpty,
+    );
     // the phones paired, this one marked
     final phones = await client.phones();
     expect(phones!.where((x) => x.you).single.device, 'Test iPhone');
@@ -52,7 +73,8 @@ void main() {
     // a song cut off half way carries on with a Range request and comes out the same
     final first = File(a.tracks.first.path), whole = first.readAsBytesSync();
     first.deleteSync();
-    File(p.join(first.parent.path, '.${p.basename(first.path)}.part')).writeAsBytesSync(whole.sublist(0, whole.length ~/ 2));
+    File(p.join(first.parent.path, '.${p.basename(first.path)}.part'))
+        .writeAsBytesSync(whole.sublist(0, whole.length ~/ 2));
     await s.fetch(first.path);
     expect(first.readAsBytesSync(), whole);
 
@@ -61,17 +83,27 @@ void main() {
     final info = client.pairedInfo!;
     expect('${info['cert_sha256']}', hasLength(64));
     final port = int.parse(Platform.environment['FLACMN_PI_AWAY'] ?? '8781');
-    s.learn(k.id, {...info, 'away': {...(info['away'] as Map), 'public': '127.0.0.1:$port', 'port': port}});
+    s.learn(k.id, {
+      ...info,
+      'away': {...(info['away'] as Map), 'public': '127.0.0.1:$port', 'port': port},
+    });
     expect(await s.reach(k.id, (c) async => (await c.albums()).length, awayOnly: true), albums.length);
     final second = File(a.tracks.last.path)..deleteSync();
-    await s.reach(k.id, (c) => c.fetch(albums.first, albums.first.files.firstWhere((f) => f.path == p.basename(second.path)),
-        second), awayOnly: true);
+    await s.reach(
+      k.id,
+      (c) => c.fetch(albums.first, albums.first.files.firstWhere((f) => f.path == p.basename(second.path)), second),
+      awayOnly: true,
+    );
     expect(second.lengthSync(), sizes[p.basename(second.path)]);
-    s.learn(k.id, {...info, 'cert_sha256': '00' * 32, 'away': {'public': '127.0.0.1:$port', 'port': port}});
+    s.learn(k.id, {
+      ...info,
+      'cert_sha256': '00' * 32,
+      'away': {'public': '127.0.0.1:$port', 'port': port},
+    });
     await expectLater(s.reach(k.id, (c) => c.albums(), awayOnly: true), throwsA(isA<SyncException>()));
   }, skip: where == null || code == null ? 'set FLACMN_PI and FLACMN_PI_CODE to run against flacmn deck' : null);
 
-  // flacmn-pi since 2026-11-10: CD quality and AAC as ADTS are sent as the deck makes them (chunked), so a song
+  // flacmn-pi: CD quality and AAC as ADTS are sent as the deck makes them (chunked), so a song
   // starts within a second instead of after the whole conversion. Needs a second code (FLACMN_PI_CODE2: each code
   // pairs one phone) and the away port as above.
   final code2 = Platform.environment['FLACMN_PI_CODE2'];
@@ -101,8 +133,11 @@ void main() {
     // away: the phone asks for ADTS, and plays it once its tag and 128 KiB are here
     final port = int.parse(Platform.environment['FLACMN_PI_AWAY'] ?? '8781');
     final s = Streamer(p.join(tmp.path, 'stream'), token: (_) => token)
-      ..remember(Computer(id: k.id, name: k.name, host: '127.0.0.1', port: 1), albums)   // home doesn't answer
-      ..learn(k.id, {...info, 'away': {...(info['away'] as Map), 'public': '127.0.0.1:$port', 'port': port}})
+      ..remember(Computer(id: k.id, name: k.name, host: '127.0.0.1', port: 1), albums) // home doesn't answer
+      ..learn(k.id, {
+        ...info,
+        'away': {...(info['away'] as Map), 'public': '127.0.0.1:$port', 'port': port},
+      })
       ..quality = StreamQuality.aac256;
     final arriving = <String>[];
     s.onArriving = arriving.add;

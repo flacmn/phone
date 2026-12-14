@@ -3,6 +3,7 @@ package com.spcmn.flacmn_audio
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -14,6 +15,11 @@ import java.net.Inet4Address
  *  IPv4 address when there is one) and port. Android resolves one service at a time, so they wait their turn. */
 class Computers(context: Context) : EventChannel.StreamHandler {
     private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    // Wi-Fi drops multicast (mDNS answers included) unless an app holds this lock, on some phones even for the
+    // system's own NsdManager: without it a Pixel 2 XL on Android 11 found nothing (2026-11-30), though the computer
+    // was advertising and reachable. Held only while browsing; it costs battery.
+    private val multicast = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+        ?.createMulticastLock("flacmn computers")?.apply { setReferenceCounted(false) }
     private val main = Handler(Looper.getMainLooper())
     private var events: EventChannel.EventSink? = null
     private var browsing: NsdManager.DiscoveryListener? = null
@@ -45,6 +51,7 @@ class Computers(context: Context) : EventChannel.StreamHandler {
             }.let {}
         }
         browsing = l
+        multicast?.acquire()
         nsd.discoverServices("_flacmn._tcp", NsdManager.PROTOCOL_DNS_SD, l)
         send()
     }
@@ -63,6 +70,7 @@ class Computers(context: Context) : EventChannel.StreamHandler {
             }
         }
         browsing = null
+        if (multicast?.isHeld == true) multicast.release()
         waiting.clear()
         resolving = false
         found.clear()

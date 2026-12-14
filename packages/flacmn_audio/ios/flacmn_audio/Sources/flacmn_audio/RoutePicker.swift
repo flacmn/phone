@@ -28,9 +28,8 @@ final class RoutePicker: NSObject, FlutterPlatformView {
 
   func view() -> UIView { picker }
 
-  /// iOS's list of speakers without its button on screen: Now playing's speaker button opens it (owner, 2026-11-25:
-  /// "a speaker button that allows you to see the deck or any bluetooth speakers"). A picker kept out of sight in the
-  /// window, its own button pressed. False if iOS's picker has no button to press.
+  /// iOS's list of speakers without its button on screen: Now playing's speaker button opens it. A picker kept out of
+  /// sight in the window, its own button pressed. False if iOS's picker has no button to press.
   private static var hidden: AVRoutePickerView?
 
   static func show() -> Bool {

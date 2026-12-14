@@ -124,7 +124,10 @@ void main() {
   Iterable<String> parts() => tmp.listSync(recursive: true).map((e) => e.path).where((x) => x.endsWith('.part'));
 
   test('an album copied through the downloader: every file queued at once, checked and renamed here', () async {
-    final files = {'CD1/01 - Be My Husband.flac': List.generate(70000, (i) => i % 251), 'cover.jpg': utf8.encode('IMG')};
+    final files = {
+      'CD1/01 - Be My Husband.flac': List.generate(70000, (i) => i % 251),
+      'cover.jpg': utf8.encode('IMG'),
+    };
     final desk = Desk();
     final server = await desktop(files, desk: desk);
     addTearDown(() => server.close(force: true));
@@ -143,7 +146,7 @@ void main() {
     expect(SyncClient.present(album, tmp.path), album.size);
     expect(native.taken.toSet(), native.queued.toSet(), reason: 'every outcome taken, so none is kept natively');
 
-    await client.download(album, tmp.path);       // here already: nothing handed over again
+    await client.download(album, tmp.path); // here already: nothing handed over again
     expect(native.queued, hasLength(2));
   });
 
@@ -223,18 +226,24 @@ void main() {
   });
 
   test("the computer's refusals say what they said before: a lost pairing, a file it no longer has", () async {
-    final server = await desktop({'01.flac': [1, 2, 3]});
+    final server = await desktop({
+      '01.flac': [1, 2, 3],
+    });
     addTearDown(() => server.close(force: true));
     final lost = SyncClient(at(server), token: 'old');
     addTearDown(lost.close);
     final f = OfferedFile('01.flac', 3);
-    await expectLater(lost.download(OfferedAlbum(id: 'a1', artist: 'A', title: 'T', dir: 'A/T', files: [f]), tmp.path),
-        throwsA(isA<SyncException>().having((e) => e.unpaired, 'unpaired', isTrue)));
+    await expectLater(
+      lost.download(OfferedAlbum(id: 'a1', artist: 'A', title: 'T', dir: 'A/T', files: [f]), tmp.path),
+      throwsA(isA<SyncException>().having((e) => e.unpaired, 'unpaired', isTrue)),
+    );
     final client = SyncClient(at(server), token: 'tok');
     addTearDown(client.close);
     final gone = OfferedFile('02.flac', 3);
-    await expectLater(client.download(OfferedAlbum(id: 'a1', artist: 'A', title: 'T', dir: 'A/U', files: [gone]), tmp.path),
-        throwsA(isA<SyncException>().having((e) => e.message, 'message', contains("doesn't have 02 any more"))));
+    await expectLater(
+      client.download(OfferedAlbum(id: 'a1', artist: 'A', title: 'T', dir: 'A/U', files: [gone]), tmp.path),
+      throwsA(isA<SyncException>().having((e) => e.message, 'message', contains("doesn't have 02 any more"))),
+    );
   });
 
   test('Stop cancels the fetch and says Stopped', () async {

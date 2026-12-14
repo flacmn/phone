@@ -20,15 +20,20 @@ class FillOrScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) => SingleChildScrollView(
-          child: _Fill(viewport: box.maxHeight, minFill: minFill, fillFirst: fillFirst, fixed: fixed, fill: fill),
-        ),
-      );
+    builder: (context, box) => SingleChildScrollView(
+      child: _Fill(viewport: box.maxHeight, minFill: minFill, fillFirst: fillFirst, fixed: fixed, fill: fill),
+    ),
+  );
 }
 
 class _Fill extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> {
-  const _Fill({required this.viewport, required this.minFill, required this.fillFirst, required this.fixed,
-      required this.fill});
+  const _Fill({
+    required this.viewport,
+    required this.minFill,
+    required this.fillFirst,
+    required this.fixed,
+    required this.fill,
+  });
   final double viewport, minFill;
   final bool fillFirst;
   final Widget fixed, fill;
@@ -40,8 +45,7 @@ class _Fill extends SlottedMultiChildRenderObjectWidget<_Slot, RenderBox> {
   Widget? childForSlot(_Slot slot) => slot == _Slot.fixed ? fixed : fill;
 
   @override
-  _RenderFill createRenderObject(BuildContext context) =>
-      _RenderFill(viewport, minFill, fillFirst);
+  _RenderFill createRenderObject(BuildContext context) => _RenderFill(viewport, minFill, fillFirst);
 
   @override
   void updateRenderObject(BuildContext context, _RenderFill renderObject) => renderObject
@@ -102,8 +106,11 @@ class _RenderFill extends RenderBox with SlottedContainerRenderObjectMixin<_Slot
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
     for (final child in children) {
       final at = (child.parentData! as BoxParentData).offset;
-      if (result.addWithPaintOffset(offset: at, position: position,
-          hitTest: (r, p) => child.hitTest(r, position: p))) {
+      if (result.addWithPaintOffset(
+        offset: at,
+        position: position,
+        hitTest: (r, p) => child.hitTest(r, position: p),
+      )) {
         return true;
       }
     }

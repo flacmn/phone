@@ -93,7 +93,10 @@ String indexLetter(String name) {
 final _marks = RegExp(r'\p{M}', unicode: true);
 
 /// An artist's name with case and accents folded away, so Bjork and Björk are one artist (`App.artists`).
-String plainName(String s) => _ascii(s) ? s.toLowerCase().trim()      // nothing to fold: the same, far sooner
+String plainName(String s) => _ascii(s)
+    ? s
+          .toLowerCase()
+          .trim() // nothing to fold: the same, far sooner
     : unorm.nfkd(s.toLowerCase().replaceAll('ß', 'ss').trim()).replaceAll(_marks, '');
 
 bool _ascii(String s) {
@@ -156,7 +159,7 @@ String? coverColourFromRgba(List<int> rgba) {
 /// colourful wins. A light one is set to 50% lightness so it reads on the off-white; a black-and-white cover gives its
 /// most common dark shade. Null when there's nothing to go on.
 String? scopeColourFromRgba(List<int> rgba) {
-  final boxes = <int, List<int>>{};                       // box -> [count, r, g, b]
+  final boxes = <int, List<int>>{}; // box -> [count, r, g, b]
   for (var i = 0; i + 2 < rgba.length; i += 4) {
     final e = boxes.putIfAbsent((rgba[i] >> 5) * 64 + (rgba[i + 1] >> 5) * 8 + (rgba[i + 2] >> 5), () => [0, 0, 0, 0]);
     e[0]++;
@@ -183,18 +186,34 @@ String? scopeColourFromRgba(List<int> rgba) {
     }
   }
   final pixels = rgba.length ~/ 4;
-  final pick = best != null && bestScore >= pixels * 0.005 * 0.25 * 0.4 ? best : grey;   // colourful enough to count
+  final pick = best != null && bestScore >= pixels * 0.005 * 0.25 * 0.4 ? best : grey; // colourful enough to count
   if (pick == null) return null;
   var [r, g, b] = [for (final v in pick) v / 255];
   final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b)), d = mx - mn, l = (mx + mn) / 2;
-  if (l > 0.55) {                                         // too light for the off-white: same hue at 50% lightness
+  if (l > 0.55) {
+    // too light for the off-white: same hue at 50% lightness
     final s = d > 0 ? d / (1 - (mx + mn - 1).abs()) : 0.0;
     var h = 0.0;
-    if (d > 0) h = mx == r ? ((g - b) / d) % 6 : mx == g ? (b - r) / d + 2 : (r - g) / d + 4;
+    if (d > 0) {
+      h = mx == r
+          ? ((g - b) / d) % 6
+          : mx == g
+          ? (b - r) / d + 2
+          : (r - g) / d + 4;
+    }
     h = (h * 60 + 360) % 360;
     final c = (1 - (2 * 0.5 - 1).abs()) * s, x = c * (1 - ((h / 60) % 2 - 1).abs()), m = 0.5 - c / 2;
-    final (r1, g1, b1) = h < 60 ? (c, x, 0.0) : h < 120 ? (x, c, 0.0) : h < 180 ? (0.0, c, x)
-        : h < 240 ? (0.0, x, c) : h < 300 ? (x, 0.0, c) : (c, 0.0, x);
+    final (r1, g1, b1) = h < 60
+        ? (c, x, 0.0)
+        : h < 120
+        ? (x, c, 0.0)
+        : h < 180
+        ? (0.0, c, x)
+        : h < 240
+        ? (0.0, x, c)
+        : h < 300
+        ? (x, 0.0, c)
+        : (c, 0.0, x);
     (r, g, b) = (r1 + m, g1 + m, b1 + m);
   }
   String hex(double v) => (v * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0');
@@ -202,8 +221,7 @@ String? scopeColourFromRgba(List<int> rgba) {
 }
 
 /// "01 - Song.flac" -> "Song" (`_clean_name`).
-String cleanTrackName(String fileName) =>
-    stripExtension(fileName).replaceFirst(RegExp(r'^\d+\s*[-._ ]\s*(-\s*)?'), '');
+String cleanTrackName(String fileName) => stripExtension(fileName).replaceFirst(RegExp(r'^\d+\s*[-._ ]\s*(-\s*)?'), '');
 
 String stripExtension(String name) {
   final dot = name.lastIndexOf('.');
@@ -263,7 +281,7 @@ Uint8List shrinkRgba(List<int> rgba, int from, int to) {
   return out;
 }
 
-/// The name a compilation is listed under (owner, 2026-11-09, desktop flacmn's `organize.VARIOUS`).
+/// The name a compilation is listed under (as desktop flacmn's `organize.VARIOUS`).
 const variousArtists = 'Various Artists';
 
 final _various = RegExp(r'^(various( artists)?|v\.?\s?a\.?|va)$');
@@ -274,15 +292,86 @@ bool isVarious(String artist) => _various.hasMatch(plainName(artist));
 /// ID3v1's numbered genres (0 to 79, the original list), which an MP3's TCON or an M4A's predefined genre may give
 /// as "(17)" or "17".
 const _id3Genres = [
-  'Blues', 'Classic Rock', 'Country', 'Dance', 'Disco', 'Funk', 'Grunge', 'Hip-Hop', 'Jazz', 'Metal', 'New Age',
-  'Oldies', 'Other', 'Pop', 'R&B', 'Rap', 'Reggae', 'Rock', 'Techno', 'Industrial', 'Alternative', 'Ska',
-  'Death Metal', 'Pranks', 'Soundtrack', 'Euro-Techno', 'Ambient', 'Trip-Hop', 'Vocal', 'Jazz+Funk', 'Fusion',
-  'Trance', 'Classical', 'Instrumental', 'Acid', 'House', 'Game', 'Sound Clip', 'Gospel', 'Noise', 'Alternative Rock',
-  'Bass', 'Soul', 'Punk', 'Space', 'Meditative', 'Instrumental Pop', 'Instrumental Rock', 'Ethnic', 'Gothic',
-  'Darkwave', 'Techno-Industrial', 'Electronic', 'Pop-Folk', 'Eurodance', 'Dream', 'Southern Rock', 'Comedy', 'Cult',
-  'Gangsta', 'Top 40', 'Christian Rap', 'Pop/Funk', 'Jungle', 'Native American', 'Cabaret', 'New Wave',
-  'Psychedelic', 'Rave', 'Showtunes', 'Trailer', 'Lo-Fi', 'Tribal', 'Acid Punk', 'Acid Jazz', 'Polka', 'Retro',
-  'Musical', 'Rock & Roll', 'Hard Rock',
+  'Blues',
+  'Classic Rock',
+  'Country',
+  'Dance',
+  'Disco',
+  'Funk',
+  'Grunge',
+  'Hip-Hop',
+  'Jazz',
+  'Metal',
+  'New Age',
+  'Oldies',
+  'Other',
+  'Pop',
+  'R&B',
+  'Rap',
+  'Reggae',
+  'Rock',
+  'Techno',
+  'Industrial',
+  'Alternative',
+  'Ska',
+  'Death Metal',
+  'Pranks',
+  'Soundtrack',
+  'Euro-Techno',
+  'Ambient',
+  'Trip-Hop',
+  'Vocal',
+  'Jazz+Funk',
+  'Fusion',
+  'Trance',
+  'Classical',
+  'Instrumental',
+  'Acid',
+  'House',
+  'Game',
+  'Sound Clip',
+  'Gospel',
+  'Noise',
+  'Alternative Rock',
+  'Bass',
+  'Soul',
+  'Punk',
+  'Space',
+  'Meditative',
+  'Instrumental Pop',
+  'Instrumental Rock',
+  'Ethnic',
+  'Gothic',
+  'Darkwave',
+  'Techno-Industrial',
+  'Electronic',
+  'Pop-Folk',
+  'Eurodance',
+  'Dream',
+  'Southern Rock',
+  'Comedy',
+  'Cult',
+  'Gangsta',
+  'Top 40',
+  'Christian Rap',
+  'Pop/Funk',
+  'Jungle',
+  'Native American',
+  'Cabaret',
+  'New Wave',
+  'Psychedelic',
+  'Rave',
+  'Showtunes',
+  'Trailer',
+  'Lo-Fi',
+  'Tribal',
+  'Acid Punk',
+  'Acid Jazz',
+  'Polka',
+  'Retro',
+  'Musical',
+  'Rock & Roll',
+  'Hard Rock',
 ];
 
 final _genreSplit = RegExp(r'[\n\u0000;]');
@@ -312,7 +401,7 @@ List<String> genresOf(String? tag) {
       g = g.substring(m.end).trim();
     }
     if (g.isNotEmpty) {
-      add(g);                                         // "(17)Rock": the words win over the number
+      add(g); // "(17)Rock": the words win over the number
     } else {
       numbered.forEach(add);
     }

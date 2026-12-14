@@ -78,17 +78,25 @@ String pathOf(String into, String dir, String path) => p.joinAll([into, ...dir.s
 
 /// The phone's playlists to send to [computer]: those synced with it, and new ones with songs from From flacmn, each
 /// with only those songs; then the synced ones deleted here.
-List<Map<String, Object?>> playlistsToSend(List<Playlist> mine, List<DeletedPlaylist> deleted, String into,
-    String computer) {
+List<Map<String, Object?>> playlistsToSend(
+  List<Playlist> mine,
+  List<DeletedPlaylist> deleted,
+  String into,
+  String computer,
+) {
   final out = <Map<String, Object?>>[];
   for (final pl in mine) {
     final songs = [for (final t in pl.tracks) ?songOf(t, into)];
-    final ours = isLikedList(pl) || (pl.computer == computer && pl.id != null);   // Liked songs goes to every computer
-    if (!ours && (pl.id != null || songs.isEmpty)) continue;      // another computer's, or only the phone's songs
+    final ours = isLikedList(pl) || (pl.computer == computer && pl.id != null); // Liked songs goes to every computer
+    if (!ours && (pl.id != null || songs.isEmpty)) continue; // another computer's, or only the phone's songs
     out.add({
-      if (ours) 'id': pl.id, 'name': pl.name, 'updated': pl.updated,
-      'tracks': [for (final s in songs) {'dir': s.dir, 'path': s.path}],
-      if (isLikedList(pl))                  // each like and unlike, with its time: the computer merges song by song
+      if (ours) 'id': pl.id,
+      'name': pl.name,
+      'updated': pl.updated,
+      'tracks': [
+        for (final s in songs) {'dir': s.dir, 'path': s.path},
+      ],
+      if (isLikedList(pl)) // each like and unlike, with its time: the computer merges song by song
         'marks': [
           for (final MapEntry(:key, :value) in pl.marks.entries)
             if (songOf(key, into) case final s?) {'dir': s.dir, 'path': s.path, 'liked': value.liked, 'at': value.at},
@@ -122,7 +130,10 @@ void applyPlaylists(List<Playlist> mine, List<Map<String, Object?>> theirs, Stri
       if (liked == null) mine.insert(0, liked = Playlist(likedName, [], likedId, null, 0));
       final marks = <String, Mark>{
         for (final m in t['marks'] as List? ?? const [])
-          pathOf(into, '${(m as Map)['dir']}', '${m['path']}'): (liked: m['liked'] == true, at: (m['at'] as num).toInt()),
+          pathOf(into, '${(m as Map)['dir']}', '${m['path']}'): (
+            liked: m['liked'] == true,
+            at: (m['at'] as num).toInt(),
+          ),
       };
       final known = {...tracks, ...marks.keys};
       final merged = mergeTracks(liked.tracks, tracks, (s) => !known.contains(s));
@@ -137,7 +148,8 @@ void applyPlaylists(List<Playlist> mine, List<Map<String, Object?>> theirs, Stri
         ..tracks.addAll(merged);
       continue;
     }
-    var pl = mine.where((x) => x.computer == computer && x.id == id).firstOrNull ??
+    var pl =
+        mine.where((x) => x.computer == computer && x.id == id).firstOrNull ??
         mine.where((x) => x.id == null && x.name == name && x.tracks.any((s) => songOf(s, into) != null)).firstOrNull;
     if (pl == null) {
       mine.add(Playlist(name, tracks, id, computer, updated));

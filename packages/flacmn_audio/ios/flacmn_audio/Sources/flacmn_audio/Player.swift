@@ -16,7 +16,7 @@ import UIKit
 /// samples scaled as they're read, so each song's gain starts and stops on its own first and last sample and songs
 /// still follow each other without a gap; a song at 1 is scheduled from its file as before. A [Feed] reads and scales
 /// on a serial queue of its own (`decoding`), a few chunks ahead; the main thread only schedules what's ready.
-/// Repeat (2026-12-04): at a song's end the next one is the queue's next, the first after the last (repeat all), or
+/// Repeat: at a song's end the next one is the queue's next, the first after the last (repeat all), or
 /// the same song again (repeat one), scheduled behind it the same way, so a loop is as gapless as the queue. The sleep
 /// timer is kept here too, not in Dart, so it holds with the screen locked: a time (the sound fading out over its last
 /// seconds, then a pause) or the end of a given item (the song or the album), where the next isn't scheduled.
@@ -489,8 +489,8 @@ final class Player {
   /// exception (which Swift can't catch: the app aborts) unless the engine is running with the node attached and the
   /// render time has a valid sample time; right after `engine.start()` (the first play after a launch, or after
   /// `engine.pause()`) the engine may not have rendered yet, or the session's first activation or a new sample rate
-  /// may have stopped it again before the configuration-change notification reaches us (crashes on the owner's
-  /// iPhone, 2026-11-10: Player.play → feed → playerTimeForNodeTime). A node that isn't playing has no time anyway.
+  /// may have stopped it again before the configuration-change notification reaches us (seen as a crash in
+  /// Player.play → feed → playerTimeForNodeTime). A node that isn't playing has no time anyway.
   private func playerTime() -> AVAudioTime? {
     guard engine.isRunning, node.engine != nil, node.isPlaying,
           let t = node.lastRenderTime, t.isSampleTimeValid else { return nil }

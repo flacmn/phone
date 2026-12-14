@@ -81,8 +81,10 @@ void main() {
     step('copy music in and refresh');
     copyTree(Directory(music), Directory(c.docs));
     // and one album as Receive from computer leaves it, for Storage
-    copyTree(Directory(p.join(music, 'Maya', 'Fleetwood Mac', 'Rumours')),
-        Directory(p.join(c.docs, 'From flacmn', 'Fleetwood Mac', 'Rumours (received)')));
+    copyTree(
+      Directory(p.join(music, 'Maya', 'Fleetwood Mac', 'Rumours')),
+      Directory(p.join(c.docs, 'From flacmn', 'Fleetwood Mac', 'Rumours (received)')),
+    );
     await c.refresh();
     await settle(1500);
     final titles = {for (final a in c.library.albums) a.title};
@@ -116,9 +118,9 @@ void main() {
     await c.toggle();
     await waitFor(() => !c.engine.playing, 'pause');
     expect(c.engine.error, isNull);
-    await back();                              // the album
-    await back();                              // Albums
-    await back();                              // Home
+    await back(); // the album
+    await back(); // Albums
+    await back(); // Home
 
     // ---- Artists ---------------------------------------------------------------------------------------------------
     step('artists');
@@ -167,10 +169,10 @@ void main() {
     }
 
     final before = c.upNext.length;
-    await swipe('Currents', w * 0.6);          // right: Add to Queue
+    await swipe('Currents', w * 0.6); // right: Add to Queue
     expect(c.upNext.length, greaterThan(before), reason: 'a right swipe queues the album');
     final queued = c.upNext.length;
-    await swipe('Sling', -w * 0.6);            // left: Play Next
+    await swipe('Sling', -w * 0.6); // left: Play Next
     expect(c.upNext.length, greaterThan(queued), reason: 'a left swipe plays the album next');
     expect(c.entry(c.upNext.first)?.album.title, 'Sling', reason: 'Play Next goes first');
     await back();
@@ -180,18 +182,21 @@ void main() {
     final n = c.upNext.length;
     final removed = await c.removeUpNext(0);
     expect(c.upNext.length, n - 1);
-    await c.insertUpNext(removed);          // Undo
+    await c.insertUpNext(removed); // Undo
     expect(c.upNext.length, n);
     final cleared = await c.clearUpNext();
     expect(c.upNext, isEmpty);
-    await c.addToQueue(cleared);               // Undo
+    await c.addToQueue(cleared); // Undo
     expect(c.upNext.length, n);
 
     // ---- Playlists: new, add from a song's sheet, rename, delete and Undo -------------------------------------------
     step('playlists');
     final pl = c.newPlaylist('Road trip');
     final homogenic = c.library.albums.firstWhere((a) => a.title == 'Homogenic');
-    c.addToPlaylist(pl, [homogenic.tracks.first.path, ...c.library.albums.firstWhere((a) => a.title == 'Currents').tracks.map((t) => t.path)]);
+    c.addToPlaylist(pl, [
+      homogenic.tracks.first.path,
+      ...c.library.albums.firstWhere((a) => a.title == 'Currents').tracks.map((t) => t.path),
+    ]);
     expect(pl.tracks.length, 4);
     await tapText('Playlists');
     expect(find.text('Road trip'), findsWidgets);
@@ -201,7 +206,7 @@ void main() {
     final firstSong = pl.tracks.first;
     final row = find.text(c.entry(firstSong)!.track.title).first;
     final drag = await tester.startGesture(tester.getCenter(row));
-    await tester.pump(const Duration(milliseconds: 800));          // the hold that lifts it
+    await tester.pump(const Duration(milliseconds: 800)); // the hold that lifts it
     for (var i = 0; i < 20; i++) {
       await drag.moveBy(const Offset(0, 12));
       await tester.pump(const Duration(milliseconds: 16));

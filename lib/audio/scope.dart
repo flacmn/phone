@@ -10,13 +10,13 @@ import 'dart:ui';
 /// moves at the sample rate, about one block behind what has arrived, and the trace moves smoothly at the screen's
 /// frame rate.
 class ScopeBuffer {
-  static const _size = 1 << 15;          // frames kept: about 0.7 s at 48 kHz
+  static const _size = 1 << 15; // frames kept: about 0.7 s at 48 kHz
   final _l = Float32List(_size), _r = Float32List(_size);
-  int _written = 0;                      // frames received so far
-  double _read = 0;                      // the frame the trace ends at
-  int _block = 1024;                     // the size of the last block, in frames
+  int _written = 0; // frames received so far
+  double _read = 0; // the frame the trace ends at
+  int _block = 1024; // the size of the last block, in frames
   int rate = 44100;
-  double level = 0;                      // eases to 0 when the samples stop (paused), so the trace settles flat
+  double level = 0; // eases to 0 when the samples stop (paused), so the trace settles flat
   Duration? _lastData, _lastTick;
 
   void add(Float32List interleaved, int sampleRate, Duration now) {
@@ -40,7 +40,7 @@ class ScopeBuffer {
     _lastTick = now;
     _read += dt * rate;
     final newest = _written.toDouble();
-    if (_read > newest) _read = newest;                                  // caught up: wait for the next block
+    if (_read > newest) _read = newest; // caught up: wait for the next block
     if (_read < newest - 2 * _block) _read = newest - _block.toDouble(); // fell behind (or just started): skip on
     final live = _lastData != null && (now - _lastData!).inMilliseconds < 250 ? 1.0 : 0.0;
     level += (live - level) * 0.25;
@@ -52,7 +52,7 @@ class ScopeBuffer {
     final end = _read.floor();
     for (var i = 0; i < n; i++) {
       final f = end - n + i;
-      if (f < 0 || f < _written - _size) continue;                       // before the first sample, or overwritten
+      if (f < 0 || f < _written - _size) continue; // before the first sample, or overwritten
       final k = f & (_size - 1);
       l[i] = _l[k] * level;
       r[i] = _r[k] * level;
@@ -71,7 +71,14 @@ Color traceColour(String hex) {
   var h = 0.0;
   if (d > 0) {
     final rc = (mx - r) / d, gc = (mx - g) / d, bc = (mx - b) / d;
-    h = (r == mx ? bc - gc : g == mx ? 2 + rc - bc : 4 + gc - rc) / 6 % 1.0;
+    h =
+        (r == mx
+            ? bc - gc
+            : g == mx
+            ? 2 + rc - bc
+            : 4 + gc - rc) /
+        6 %
+        1.0;
   }
   final s = d > 0 ? d / (1 - (mx + mn - 1).abs()) : 0.0;
   final (rr, gg, bb) = _hlsToRgb(h, 0.40, math.min(1.0, math.max(0.45, s)));
@@ -93,31 +100,37 @@ Color traceColour(String hex) {
   return (v(h + 1 / 3), v(h), v(h - 1 / 3));
 }
 
-/// XY with more life, as in the mockup: x is the mid plus some of the side, y is the mid a quarter-cycle earlier (the
+/// XY with more life: x is the mid plus some of the side, y is the mid a quarter-cycle earlier (the
 /// delay follows the dominant pitch), so a tone draws a circle, chords draw rosettes and drums burst outward. Turned
-/// 45° anticlockwise so its long diagonal stands upright (the owner's choice for the phone; desktop flacmn turns it 45°
-/// clockwise, to lie horizontal). As in desktop flacmn's scope.js (2026-10-21): one automatic gain
+/// 45° anticlockwise so its long diagonal stands upright (desktop flacmn turns it 45° clockwise, to lie horizontal).
+/// As in desktop flacmn's scope: one automatic gain
 /// scales both axes, so the figure keeps its real shape, shrinking fast on peaks and growing back slowly; the radius is
 /// put on a log curve ([logK], same angle), which opens up the quiet middle where most music sits; and the last
-/// [glowMs] of frames are kept ([glow], at 30 a second) to fade behind the newest. Log 6 and 100 ms are the owner's
-/// choice.
+/// [glowMs] of frames are kept ([glow], at 30 a second) to fade behind the newest. Log 6 and 100 ms are chosen by eye.
 class XY {
   /// [cutHz] and [keep] in place of [smoothHz] and [spiky]: lower for a calmer line (the small one in an album).
   XY({this.cutHz = smoothHz, this.keep = spiky});
   final double cutHz, keep;
   static const logK = 6.0, glowMs = 100;
 
-  /// The phone's trace lets smooth curves dominate while keeping the zigzags (the owner's choice, 2026-10-21): each
+  /// The phone's trace lets smooth curves dominate while keeping the zigzags: each
   /// channel is split at [smoothHz] (a low-pass run forwards then backwards, so nothing shifts in time) and the part
   /// above it is mixed back at [spiky]. A tone's loop leads; cymbals and the sharp edges of beats stay, quieter.
   /// Desktop does neither.
   static const smoothHz = 1200.0, spiky = 0.35;
   double _g = 0;
-  final glow = <(Duration, List<Offset>)>[];  // earlier frames, oldest first; the newest frame isn't in it
+  final glow = <(Duration, List<Offset>)>[]; // earlier frames, oldest first; the newest frame isn't in it
 
   /// This frame's figure, and [now] keeps [glow] to the last [glowMs].
-  List<Offset> points(Float32List l, Float32List r, double w, double h,
-      {int rate = 44100, int n = 360, Duration? now}) {
+  List<Offset> points(
+    Float32List l,
+    Float32List r,
+    double w,
+    double h, {
+    int rate = 44100,
+    int n = 360,
+    Duration? now,
+  }) {
     l = smooth(l, rate, hz: cutHz, rest: keep);
     r = smooth(r, rate, hz: cutHz, rest: keep);
     var cross = 0;
@@ -142,14 +155,14 @@ class XY {
       mx = math.max(mx, xs[j].abs());
       my = math.max(my, ys[j].abs());
     }
-    final ax = w * 0.47, ay = h * 0.45;                                // half the box's width and height
-    final t = math.min(40 * ay, math.min(0.95 * ax / mx, 0.95 * ay / my));  // one gain, in pixels: the biggest that fits
+    final ax = w * 0.47, ay = h * 0.45; // half the box's width and height
+    final t = math.min(40 * ay, math.min(0.95 * ax / mx, 0.95 * ay / my)); // one gain, in pixels: the biggest that fits
     _g = _g == 0 ? t : _g + (t - _g) * (t < _g ? 0.5 : 0.08);
-    final g = math.min(_g, t), norm = _asinh(logK);                   // never past this frame's fit: no clipping
+    final g = math.min(_g, t), norm = _asinh(logK); // never past this frame's fit: no clipping
     final pts = <Offset>[];
     for (var j = 0; j < n; j++) {
       final u = xs[j] * g, v = ys[j] * g, rad = math.sqrt((u / ax) * (u / ax) + (v / ay) * (v / ay));
-      final k = rad > 0 ? _asinh(logK * rad / 0.95) / norm * 0.95 / rad : 1.0;   // log radius, same angle
+      final k = rad > 0 ? _asinh(logK * rad / 0.95) / norm * 0.95 / rad : 1.0; // log radius, same angle
       pts.add(Offset(w / 2 + u * k, h / 2 - v * k));
     }
     if (now != null) {
@@ -189,7 +202,7 @@ class XY {
   static double _asinh(double x) => math.log(x + math.sqrt(x * x + 1));
 }
 
-/// The scrubber's live scope (2026-10-27): the sound as it plays, drawn left to
+/// The scrubber's live scope: the sound as it plays, drawn left to
 /// right as an ordinary oscilloscope does. The mid of both channels over the last [windowMs], smoothed as [XY.smooth]
 /// does, starting at a rising zero crossing so a steady tone stands still (an oscilloscope's trigger), and scaled by
 /// one automatic gain that shrinks fast on peaks and grows back slowly, as [XY]'s does. Quiet sound stays small, so
@@ -207,7 +220,8 @@ class Sweep {
     if (l.length < 2 * n || w <= 0) return const [];
     final mid = XY.smooth(Float32List.fromList([for (var i = 0; i < l.length; i++) (l[i] + r[i]) / 2]), rate);
     var start = 0;
-    for (var i = 0; i < n; i++) {                                     // the trigger: the first rising zero crossing
+    for (var i = 0; i < n; i++) {
+      // the trigger: the first rising zero crossing
       if (mid[i] < 0 && mid[i + 1] >= 0) {
         start = i + 1;
         break;
@@ -218,7 +232,7 @@ class Sweep {
       peak = math.max(peak, mid[i].abs());
     }
     final half = h / 2;
-    final t = 0.9 * half / math.max(peak, 0.02);                      // the gain that fits; quiet sound isn't raised
+    final t = 0.9 * half / math.max(peak, 0.02); // the gain that fits; quiet sound isn't raised
     _g = _g == 0 ? t : _g + (t - _g) * (t < _g ? 0.5 : 0.08);
     final g = math.min(_g, t);
     final cols = math.max(2, (w / 1.5).ceil());

@@ -1,7 +1,7 @@
-// The UX/UI walkthrough (docs/audit/mobile-ux.md): every screen and state built with an in-memory library, at phone
+// Every screen and state built with an in-memory library, at phone
 // sizes from 320 x 568 to a tablet, sideways, and at the largest text sizes, checked for overflow, tap targets and
 // labels. With FLACMN_SHOTS=1 in the environment it also saves each screen as a PNG under docs/audit/mobile-ux/
-// (`FLACMN_SHOTS=1 flutter test test/ux_audit_test.dart`), drawn in the app's own faces.
+// (`FLACMN_SHOTS=1 flutter test test/screens_layout_test.dart`), drawn in the app's own faces.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -38,21 +38,30 @@ final _spec = [
   ('Alice Coltrane', 'Journey in Satchidananda', 'lossless', 'FLAC 16/44.1', '#E67E22'),
   ('Aphex Twin', 'Selected Ambient Works 85–92', 'lossless', 'ALAC 16/44.1', '#2980B9'),
   ('Björk', 'Homogenic', 'lossy', 'AAC 256', '#20A76B'),
-  ('Godspeed You! Black Emperor', 'Lift Your Skinny Fists Like Antennas to Heaven', 'lossless', 'FLAC 16/44.1',
-      '#808080'),
+  (
+    'Godspeed You! Black Emperor',
+    'Lift Your Skinny Fists Like Antennas to Heaven',
+    'lossless',
+    'FLAC 16/44.1',
+    '#808080',
+  ),
   ('The Beatles', 'Abbey Road', 'hires', 'FLAC 24/192', '#C0392B'),
   ('Various Artists', 'Late Night Tales: Bonobo', 'lossy', 'MP3 320', '#3D7A3D'),
   ('Kraftwerk', 'Trans-Europa Express', 'lossless', 'FLAC 16/44.1', '#E8D44D'),
 ];
 
 Future<_Audit> _collection(WidgetTester tester, {bool music = true}) async {
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async => null);
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('flacmn_audio'),
+    (call) async => null,
+  );
   final support = Directory.systemTemp.createTempSync('support');
   addTearDown(() => support.deleteSync(recursive: true));
   for (final ch in ['plugins.flutter.io/path_provider', 'flacmn_audio/computers']) {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(MethodChannel(ch), (call) async => call.method.startsWith('get') ? support.path : null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      MethodChannel(ch),
+      (call) async => call.method.startsWith('get') ? support.path : null,
+    );
   }
   final c = _Audit();
   if (!music) return c;
@@ -63,15 +72,33 @@ Future<_Audit> _collection(WidgetTester tester, {bool music = true}) async {
     final d = '${dir.path}/$artist/$title';
     Directory(d).createSync(recursive: true);
     await tester.runAsync(() async => File('$d/cover.png').writeAsBytesSync(await _cover(hexColour(colour), i)));
-    albums.add(Album(dir: d, artist: artist, title: title, year: '${1965 + i * 6}', quality: q, fmt: fmt,
-        rate: '', colour: colour, trace: colour, size: 300000000 + i * 41000000, added: 100 - i,
-        player: i == 1 || i == 6 ? 'flacmn deck on flacmn' : '',          // two streamed from flacmn deck
+    albums.add(
+      Album(
+        dir: d,
+        artist: artist,
+        title: title,
+        year: '${1965 + i * 6}',
+        quality: q,
+        fmt: fmt,
+        rate: '',
+        colour: colour,
+        trace: colour,
+        size: 300000000 + i * 41000000,
+        added: 100 - i,
+        player: i == 1 || i == 6 ? 'flacmn deck on flacmn' : '', // two streamed from flacmn deck
         genres: [if (i.isEven) 'Jazz' else 'Electronic', if (i % 3 == 0) 'Ambient and Experimental Electronic Music'],
-        cover: Cover.file('$d/cover.png'), tracks: [
+        cover: Cover.file('$d/cover.png'),
+        tracks: [
           for (var t = 0; t < 7; t++)
-            Track('$d/${t + 1}.flac', t == 2 ? 'A song with a very long title that goes on (Extended Mix)' : 'Song ${t + 1}',
-                180.0 + t * 37, artist: artist == 'Various Artists' ? 'Guest ${t + 1}' : ''),
-        ]));
+            Track(
+              '$d/${t + 1}.flac',
+              t == 2 ? 'A song with a very long title that goes on (Extended Mix)' : 'Song ${t + 1}',
+              180.0 + t * 37,
+              artist: artist == 'Various Artists' ? 'Guest ${t + 1}' : '',
+            ),
+        ],
+      ),
+    );
   }
   c.library = Library('', albums);
   c.folders = [dir.path, '/storage/emulated/0/Music'];
@@ -97,25 +124,35 @@ Future<Uint8List> _cover(Color colour, int seed) async {
 
 final _root = GlobalKey();
 
-Future<void> _pump(WidgetTester tester, Collection c, Widget home,
-    {Size size = const Size(390, 844), double text = 1, TargetPlatform platform = TargetPlatform.android,
-    EdgeInsets insets = const EdgeInsets.only(top: 47, bottom: 34)}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Collection c,
+  Widget home, {
+  Size size = const Size(390, 844),
+  double text = 1,
+  TargetPlatform platform = TargetPlatform.android,
+  EdgeInsets insets = const EdgeInsets.only(top: 47, bottom: 34),
+}) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   tester.view.padding = FakeViewPadding(top: insets.top * 3, bottom: insets.bottom * 3);
   tester.view.viewPadding = FakeViewPadding(top: insets.top * 3, bottom: insets.bottom * 3);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(RepaintBoundary(
-    key: _root,
-    child: MaterialApp(
-      key: UniqueKey(),                          // a fresh navigator each time: nothing left open from before
-      theme: theme().copyWith(platform: platform),
-      debugShowCheckedModeBanner: false,
-      home: home,
-      builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)), child: child!),
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: _root,
+      child: MaterialApp(
+        key: UniqueKey(), // a fresh navigator each time: nothing left open from before
+        theme: theme().copyWith(platform: platform),
+        debugShowCheckedModeBanner: false,
+        home: home,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)),
+          child: child!,
+        ),
+      ),
     ),
-  ));
+  );
   await _settle(tester);
 }
 
@@ -124,7 +161,8 @@ Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 200));
   }
-  if (shots) {                                   // covers decode in real time: let them, for the renders
+  if (shots) {
+    // covers decode in real time: let them, for the renders
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
     await tester.pump(const Duration(milliseconds: 200));
   }
@@ -147,9 +185,10 @@ Future<void> _open(WidgetTester tester, Finder f) async {
 }
 
 Future<void> _back(WidgetTester tester) async {
-  Navigator.of(_root.currentContext!.findAncestorStateOfType<NavigatorState>()?.context ??
-          tester.element(find.byType(Navigator).first))
-      .maybePop();
+  Navigator.of(
+    _root.currentContext!.findAncestorStateOfType<NavigatorState>()?.context ??
+        tester.element(find.byType(Navigator).first),
+  ).maybePop();
   await _settle(tester);
 }
 
@@ -183,14 +222,17 @@ void main() {
         .load();
     await (FontLoader('Plex Mono')..addFont(font('IBMPlexMono-Medium.otf'))).load();
     // Material's icons (the back arrow) for the renders, from the Flutter SDK running the test
-    final icons = File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    final icons = File(
+      '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
     if (icons.existsSync()) {
       await (FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())))).load();
     }
   });
 
-  testWidgets('browse 2026-12-04: every way Albums lists them and both Artists sorts fit, 320 x 568 and 390 x 844',
-      (tester) async {
+  testWidgets('browse: every way Albums lists them and both Artists sorts fit, 320 x 568 and 390 x 844', (
+    tester,
+  ) async {
     final c = await _collection(tester);
     await c.play([for (final t in c.library.albums[2].tracks) t.path], 1);
     final found = await _collect(() async {
@@ -198,12 +240,24 @@ void main() {
         for (final text in [1.0, 3.1]) {
           for (final view in Collection.albumViews) {
             c.browse(view: view);
-            await _pump(tester, c, Albums(c: c), size: size, text: text);
+            await _pump(
+              tester,
+              c,
+              Albums(c: c),
+              size: size,
+              text: text,
+            );
             if (text == 1) await _shot(tester, 'b04-albums-$view-${size.width.toInt()}');
           }
           for (final sort in Collection.artistSorts) {
             c.browse(sort: sort);
-            await _pump(tester, c, Artists(c: c), size: size, text: text);
+            await _pump(
+              tester,
+              c,
+              Artists(c: c),
+              size: size,
+              text: text,
+            );
             if (text == 1) await _shot(tester, 'b04-artists-$sort-${size.width.toInt()}');
           }
         }
@@ -216,9 +270,11 @@ void main() {
     for (final w in Albums.views.values) {
       expect(find.text(w), findsOneWidget);
     }
-    expect(find.text('2000S'), findsOneWidget);                  // a decade's heading, as a caption
-    expect(tester.getSemantics(find.ancestor(of: find.text('Year'), matching: find.byType(Semantics)).first),
-        matchesSemantics(isButton: true, isSelected: true, hasSelectedState: true, label: 'Year', hasTapAction: true));
+    expect(find.text('2000s'), findsOneWidget); // a decade's heading, as a caption
+    expect(
+      tester.getSemantics(find.ancestor(of: find.text('Year'), matching: find.byType(Semantics)).first),
+      matchesSemantics(isButton: true, isSelected: true, hasSelectedState: true, label: 'Year', hasTapAction: true),
+    );
     // a genre leads to its albums
     await _open(tester, find.text('Genre'));
     await _open(tester, find.text('Jazz'));
@@ -230,23 +286,40 @@ void main() {
     expect(find.text('A song with a very long title that goes on (Extended Mix)'), findsWidgets);
     await _open(tester, find.text('Song 1').first);
     expect(c.queue.length, 7);
-    expect(c.queue.first, endsWith("/1.flac"));
+    expect(c.queue.first, endsWith('/1.flac'));
     // Artists: the most albums first
     c.browse(view: 'title', sort: 'albums');
     await _pump(tester, c, Artists(c: c));
     expect(find.text('Most albums'), findsOneWidget);
   });
 
-  testWidgets('first launch, no music: the three ways in, on both platforms', (tester) async {
+  testWidgets('Home has a Devices row between Search and Settings; it opens Paired, Nearby and Enter address', (
+    tester,
+  ) async {
+    final c = await _collection(tester);
+    await _pump(tester, c, Home(c: c));
+    final y = [
+      for (final w in ['Search', 'Devices', 'Settings']) tester.getTopLeft(find.text(w)).dy,
+    ];
+    expect(y[0] < y[1] && y[1] < y[2], isTrue);
+    await _open(tester, find.text('Devices'));
+    expect(find.text('Paired'), findsOneWidget);
+    expect(find.text('None paired'), findsOneWidget);
+    expect(find.text('Nearby'), findsOneWidget);
+    expect(find.text('Enter address…'), findsOneWidget);
+    _noOverflow(tester, 'devices');
+  });
+
+  testWidgets('first launch, no music: the two ways in, on both platforms', (tester) async {
     final c = await _collection(tester, music: false);
     for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
       await _pump(tester, c, Home(c: c), platform: platform);
       _noOverflow(tester, 'first run');
+      expect(find.text('Choose a folder'), findsOneWidget);
+      expect(find.text('Connect to computer'), findsOneWidget);
+      expect(find.text('Copy from a computer'), findsNothing);
+      expect(find.text('Connect a Deck'), findsNothing);
       await _shot(tester, '01-first-run-${platform.name}');
-      await _open(tester, find.text('Copy from a computer'));
-      await _shot(tester, '02-copy-dialog-${platform.name}');
-      await tester.tap(find.text('OK'));
-      await _settle(tester);
     }
     await _pump(tester, c, Home(c: c), size: const Size(320, 568), text: 2);
     _noOverflow(tester, 'first run, small phone, 2x text');
@@ -272,9 +345,15 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('Song 1'));
     await _settle(tester);
-    // the playing bar takes the screen's colour: the album's on its page, off-white elsewhere (owner, 2026-12-04)
-    Color barColour() => (tester.widget<DecoratedBox>(find.descendant(of: find.byType(NowBar),
-        matching: find.byType(DecoratedBox)).first).decoration as BoxDecoration).color!;
+    // the playing bar takes the screen's colour: the album's on its page, off-white elsewhere
+    Color barColour() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find.descendant(of: find.byType(NowBar), matching: find.byType(DecoratedBox)).first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .color!;
     expect(barColour(), isNot(scr), reason: "on an album's page the bar is its wash");
     await _shot(tester, '06b-album-playing-bar');
     c.history = [
@@ -287,7 +366,7 @@ void main() {
     expect(barColour(), scr, reason: 'off-white on Home');
     await _open(tester, find.byType(NowBar));
     await _shot(tester, '08-now-playing');
-    await tester.tap(find.byKey(const ValueKey('like')));             // the heart (Liked songs, 2026-11-25)
+    await tester.tap(find.byKey(const ValueKey('like'))); // the heart (Liked songs)
     await _settle(tester);
     expect(c.isLiked(c.nowPath!), isTrue);
     await _shot(tester, '08-now-playing-liked');
@@ -324,7 +403,14 @@ void main() {
     await _open(tester, find.textContaining(RegExp(r'^On (My iPhone|this phone)$')));
     await _shot(tester, '17-storage');
     await _back(tester);
-    await _open(tester, find.text('Receive from computer'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await _settle(tester);
+    await _open(tester, find.text('Devices').last); // Settings' one row for them, under its caption
+    expect(find.text('Paired'), findsOneWidget);
+    expect(find.text('Nearby'), findsOneWidget);
+    expect(find.text('Enter address…'), findsOneWidget);
+    await _shot(tester, '18-devices');
+    await _pump(tester, c, ReceiveScreen(c: c));
     await _shot(tester, '18-receive-looking');
     _noOverflow(tester, 'the walk');
   });
@@ -336,8 +422,13 @@ void main() {
       ..connected = const Computer(id: 'mac', name: 'Studio Mac', host: '192.168.1.20', port: 55324)
       ..albums = [
         for (final x in a.take(4))
-          OfferedAlbum(id: x.title, artist: x.artist, title: x.title, dir: '${x.artist}/${x.title}',
-              files: [OfferedFile('x.flac', x.size)]),
+          OfferedAlbum(
+            id: x.title,
+            artist: x.artist,
+            title: x.title,
+            dir: '${x.artist}/${x.title}',
+            files: [OfferedFile('x.flac', x.size)],
+          ),
       ]
       ..busy = true;
     r.have[a[0].title] = a[0].size;
@@ -363,7 +454,12 @@ void main() {
 
     final pl = c.newPlaylist('Evening');
     for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-      await _pump(tester, c, PlaylistScreen(c: c, pl: pl), platform: platform);
+      await _pump(
+        tester,
+        c,
+        PlaylistScreen(c: c, pl: pl),
+        platform: platform,
+      );
       await _open(tester, find.byTooltip('More for Evening'));
       await _open(tester, find.text('Delete playlist'));
       await _shot(tester, '23-delete-alert-${platform.name}');
@@ -376,11 +472,16 @@ void main() {
   // the sizes a release has to hold up at: the smallest iPhone, a small Android, an iPhone 15, a big Android, a
   // tablet upright and sideways, and a phone sideways
   const sizes = {
-    '320x568': Size(320, 568), '360x640': Size(360, 640), '390x844': Size(390, 844), '412x915': Size(412, 915),
-    'tablet': Size(820, 1180), 'sideways': Size(844, 390),
+    '320x568': Size(320, 568),
+    '360x640': Size(360, 640),
+    '390x844': Size(390, 844),
+    '412x915': Size(412, 915),
+    'tablet': Size(820, 1180),
+    'sideways': Size(844, 390),
   };
   for (final MapEntry(key: name, value: size) in sizes.entries) {
-    for (final text in [1.0, 2.0, 3.1]) {                  // 3.1: iOS's largest accessibility size (AX5)
+    for (final text in [1.0, 2.0, 3.1]) {
+      // 3.1: iOS's largest accessibility size (AX5)
       testWidgets('every screen fits $name at ${text}x text', (tester) async {
         final c = await _collection(tester);
         await c.play([for (final t in c.library.albums[4].tracks) t.path], 2);
@@ -404,12 +505,24 @@ void main() {
         };
         final problems = <String>[];
         for (final MapEntry(key: s, value: build) in screens.entries) {
-          final errors = await _collect(() => _pump(tester, c, build(), size: size, text: text,
-              insets: size.width > size.height ? const EdgeInsets.only(bottom: 21) : const EdgeInsets.only(top: 47, bottom: 34)));
+          final errors = await _collect(
+            () => _pump(
+              tester,
+              c,
+              build(),
+              size: size,
+              text: text,
+              insets: size.width > size.height
+                  ? const EdgeInsets.only(bottom: 21)
+                  : const EdgeInsets.only(top: 47, bottom: 34),
+            ),
+          );
           problems.addAll([for (final e in errors) '$s at $name, ${text}x: $e']);
           const kept = {'Home', 'Albums', 'Album', 'Now playing', 'Settings'};
-          if (kept.contains(s) && (text == 3.1 && name == '390x844' || text == 2 && name == '320x568'
-              || text == 1 && (name == 'tablet' || name == 'sideways'))) {
+          if (kept.contains(s) &&
+              (text == 3.1 && name == '390x844' ||
+                  text == 2 && name == '320x568' ||
+                  text == 1 && (name == 'tablet' || name == 'sideways'))) {
             await _shot(tester, 'size-$name-${text}x-${s.toLowerCase().replaceAll(' ', '-')}');
           }
         }
@@ -463,15 +576,27 @@ void main() {
     final pl = c.newPlaylist('Evening');
     for (final text in [2.0, 3.1]) {
       final errors = await _collect(() async {
-        await _pump(tester, c, AlbumScreen(c: c, album: a), size: const Size(320, 568), text: text);
+        await _pump(
+          tester,
+          c,
+          AlbumScreen(c: c, album: a),
+          size: const Size(320, 568),
+          text: text,
+        );
         await _open(tester, find.byTooltip(RegExp('^More for')));
       });
       await _shot(tester, 'sheet-320x568-${text}x');
       expect(errors, isEmpty, reason: 'the sheet at ${text}x');
       final alert = await _collect(() async {
-        await _pump(tester, c, PlaylistScreen(c: c, pl: pl), size: const Size(320, 568), text: text);
+        await _pump(
+          tester,
+          c,
+          PlaylistScreen(c: c, pl: pl),
+          size: const Size(320, 568),
+          text: text,
+        );
         await _open(tester, find.byTooltip('More for Evening'));
-        await tester.ensureVisible(find.text('Delete playlist'));     // the actions scroll when they don't fit
+        await tester.ensureVisible(find.text('Delete playlist')); // the actions scroll when they don't fit
         await _open(tester, find.text('Delete playlist'));
       });
       await _shot(tester, 'alert-320x568-${text}x');
@@ -484,8 +609,8 @@ void main() {
     final a = c.library.albums.firstWhere((a) => a.artist == 'Aphex Twin');
     await _pump(tester, c, AlbumScreen(c: c, album: a));
     final link = tester.getRect(find.text('Aphex Twin'));
-    expect(link.height, lessThan(30));                             // drawn as one line
-    await tester.tapAt(link.bottomCenter + const Offset(0, 8));    // under it, in the space before the details
+    expect(link.height, lessThan(30)); // drawn as one line
+    await tester.tapAt(link.bottomCenter + const Offset(0, 8)); // under it, in the space before the details
     await _settle(tester);
     expect(find.byType(ArtistScreen), findsOneWidget);
   });
@@ -508,20 +633,18 @@ void main() {
     final c = await _collection(tester, music: false);
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.android);
     expect(find.textContaining('iPhone'), findsNothing);
-    expect(find.textContaining('Android › data › com.spcmn.flacmn › files'), findsOneWidget);
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
-    expect(find.text('Into the flacmn folder in Files'), findsOneWidget);   // was "Into On My iPhone › flacmn" (the UX audit)
+    expect(find.textContaining('Choose a folder in Files'), findsOneWidget);
     final music = await _collection(tester);
     await _pump(tester, music, SettingsScreen(c: music), platform: TargetPlatform.android);
     expect(find.textContaining('iPhone'), findsNothing);
     expect(find.text('On this phone'), findsOneWidget);
   });
 
-  testWidgets('a narrow tile keeps its foot at 12 pt (final re-check; the quality alone since 2026-12-04)',
-      (tester) async {
+  testWidgets('a narrow tile keeps its foot at 12 pt (the quality alone)', (tester) async {
     final c = await _collection(tester);
     for (final size in const [Size(320, 568), Size(375, 667), Size(390, 844)]) {
-      // Albums and Home show covers and titles only since 2026-12-03: an artist's page still has the cards' foot
+      // Albums and Home show covers and titles only: an artist's page still has the cards' foot
       final all = ArtistScreen(c: c, name: 'Everyone', albums: c.library.albums);
       for (final (name, screen) in [('Artist', all as Widget)]) {
         final errors = await _collect(() => _pump(tester, c, screen, size: size));
@@ -531,8 +654,11 @@ void main() {
         for (final e in feet.evaluate()) {
           // the foot's words are 12 pt with a line height of 1: each box is 12 high unless it was scaled down
           for (final t in find.descendant(of: find.byWidget(e.widget), matching: find.byType(Text)).evaluate()) {
-            expect(tester.getRect(find.byWidget(t.widget).first).height, moreOrLessEquals(12, epsilon: 0.5),
-                reason: '$name at $size');
+            expect(
+              tester.getRect(find.byWidget(t.widget).first).height,
+              moreOrLessEquals(12, epsilon: 0.5),
+              reason: '$name at $size',
+            );
           }
         }
         await _shot(tester, 'foot-${name.toLowerCase()}-${size.width.round()}');
@@ -540,17 +666,16 @@ void main() {
     }
   });
 
-  testWidgets("owner's feedback 2026-11-09: a swipe's small tag, the stream mark, where an album is, the deck's row",
-      (tester) async {
+  testWidgets("a swipe's small tag, the stream mark, where an album is, the deck's row", (tester) async {
     final c = await _collection(tester);
     // 6: no format in the list: Downloaded, or flacmn stream (on an artist's cards; Albums is covers and titles only
-    // since 2026-12-03)
+    //)
     await _pump(tester, c, ArtistScreen(c: c, name: 'Everyone', albums: c.library.albums));
     await _shot(tester, 'fb-06-albums');
-    // where an album is shows on its page only since 2026-12-04: a card has the quality alone
+    // where an album is shows on its page only: a card has the quality alone
     expect(find.byKey(const ValueKey('where-stream')), findsNothing);
     expect(find.byKey(const ValueKey('where-quality')), findsWidgets);
-    // 1: no swipe on an album card since 2026-11-16: the album's "…", beside Play, brings up Play Next and Add to Queue
+    // 1: no swipe on an album card: the album's "…", beside Play, brings up Play Next and Add to Queue
     await _pump(tester, c, Albums(c: c));
     expect(find.byTooltip('More for Abbey Road'), findsNothing);
     await _open(tester, find.text('Abbey Road'));
@@ -565,27 +690,39 @@ void main() {
     // 3: "flacmn stream" beside Download, the word's foot on the wordmark's, the pair centred on the pill
     await _open(tester, find.text('Journey in Satchidananda'));
     await _shot(tester, 'fb-03-album-streamed');
-    final mark = tester.getRect(find.byType(StreamMark).first), pill = tester.getRect(find.ancestor(   // Download's (Play is outlined too since 2026-11-30)
-        of: find.textContaining('Download'), matching: find.byType(OutlinedButton)).first);
+    final mark = tester.getRect(find.byType(StreamMark).first),
+        pill = tester.getRect(
+          find
+              .ancestor(
+                // Download's (Play is outlined too)
+                of: find.textContaining('Download'),
+                matching: find.byType(OutlinedButton),
+              )
+              .first,
+        );
     expect((mark.center.dy - pill.center.dy).abs(), lessThan(0.6));
     // the artist's albums share the row
     await _pump(tester, c, ArtistScreen(c: c, name: 'Alice Coltrane', albums: [c.library.albums[1]]));
     await _shot(tester, 'fb-06-artist');
     // 8, 9: Settings' own row for flacmn deck, and no "flacmn only reads these" footer
     await _pump(tester, c, SettingsScreen(c: c), platform: TargetPlatform.iOS);
-    // no deck paired here: "Add a device" pairs one, and nothing else says deck (owner, 2026-11-25)
-    expect(find.text('Add a device'), findsOneWidget);
+    // no deck paired here: Settings has one Devices row, and nothing else says deck
+    expect(find.text('Devices'), findsWidgets);
+    expect(find.text('None paired'), findsOneWidget);
+    expect(find.text('Add a device'), findsNothing);
     expect(find.textContaining('flacmn deck'), findsNothing);
     expect(find.text('Streaming quality'), findsNothing);
     expect(find.textContaining('flacmn only reads these'), findsNothing);
     await _shot(tester, 'fb-08-settings');
-    await _open(tester, find.text('Add a device'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await _settle(tester);
+    await _open(tester, find.text('None paired'));
+    expect(find.text('Paired'), findsOneWidget);
     await _shot(tester, 'fb-08-deck');
     _noOverflow(tester, 'feedback');
   });
 
-  testWidgets("owner's feedback 2026-11-10: rows keep their colour, the charcoal swipe, Now playing, Settings, the deck",
-      (tester) async {
+  testWidgets('rows keep their colour, the charcoal swipe, Now playing, Settings, the deck', (tester) async {
     final c = await _collection(tester);
     Album by(String title) => c.library.albums.firstWhere((x) => x.title.startsWith(title));
     final a = c.library.albums;
@@ -623,7 +760,7 @@ void main() {
     await _pump(tester, c, AlbumScreen(c: c, album: by('Homogenic')));
     await _open(tester, find.byTooltip('More for Homogenic'));
     await _shot(tester, 'fb10-25-album-sheet');
-    expect(find.text('Send to flacmn deck'), findsNothing);              // 10: not on the phone
+    expect(find.text('Send to flacmn deck'), findsNothing); // 10: not on the phone
     await tester.tap(find.text('Cancel'));
     await _settle(tester);
     await _pump(tester, c, AlbumScreen(c: c, album: by('Trans-Europa')));
@@ -636,40 +773,67 @@ void main() {
     await _settle(tester);
 
     // 22: Connections on the album's wash
-    c.matrix = Matrix.parse(gzip.encode(utf8.encode(jsonEncode({
-      'v': 1, 'roles': ['artist', 'producer', 'musician', 'engineer', 'writer', 'label'],
-      'albums': {
-        'rg': ['r0', 'r1', 'r2', 'r3'], 'release': ['', '', '', ''],
-        'title': ['Journey in Satchidananda', 'Pastel Blues', 'Ptah, the El Daoud', 'Karma'],
-        'artist': ['Alice Coltrane', 'Nina Simone', 'Alice Coltrane', 'Pharoah Sanders'],
-        'year': [0, 0, 0, 0], 'own': [1, 1, 0, 0], 'pop': [0, 0, 0, 0],
-      },
-      'people': {'mbid': ['p0', 'p1', 'p2'], 'name': ['Ed Michel', 'Cecil McBee', 'Rashied Ali'],
-          'kind': [0, 0, 0], 'n': [3, 3, 2]},
-      'credits': {
-        'album': [0, 1, 2, 0, 2, 3, 0, 3],
-        'person': [0, 0, 0, 1, 1, 1, 2, 2],
-        'role': [1, 1, 1, 2, 2, 2, 2, 2],
-      },
-      'links': {'from': [], 'to': [], 'kind': []},
-    }))));
+    c.matrix = Matrix.parse(
+      gzip.encode(
+        utf8.encode(
+          jsonEncode({
+            'v': 1,
+            'roles': ['artist', 'producer', 'musician', 'engineer', 'writer', 'label'],
+            'albums': {
+              'rg': ['r0', 'r1', 'r2', 'r3'],
+              'release': ['', '', '', ''],
+              'title': ['Journey in Satchidananda', 'Pastel Blues', 'Ptah, the El Daoud', 'Karma'],
+              'artist': ['Alice Coltrane', 'Nina Simone', 'Alice Coltrane', 'Pharoah Sanders'],
+              'year': [0, 0, 0, 0],
+              'own': [1, 1, 0, 0],
+              'pop': [0, 0, 0, 0],
+            },
+            'people': {
+              'mbid': ['p0', 'p1', 'p2'],
+              'name': ['Ed Michel', 'Cecil McBee', 'Rashied Ali'],
+              'kind': [0, 0, 0],
+              'n': [3, 3, 2],
+            },
+            'credits': {
+              'album': [0, 1, 2, 0, 2, 3, 0, 3],
+              'person': [0, 0, 0, 1, 1, 1, 2, 2],
+              'role': [1, 1, 1, 2, 2, 2, 2, 2],
+            },
+            'links': {'from': [], 'to': [], 'kind': []},
+          }),
+        ),
+      ),
+    );
     await _pump(tester, c, AlbumScreen(c: c, album: by('Journey')));
     await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
     await _settle(tester);
     await _shot(tester, 'fb10-22-connections');
-    expect(find.text('CONNECTIONS'), showConnections ? findsOneWidget : findsNothing);   // hidden for now (2026-11-25)
-    expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color == scr), findsNothing);   // no paper sheet
+    expect(find.text('Connections'), showConnections ? findsOneWidget : findsNothing); // hidden for now
+    expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color == scr), findsNothing); // no paper sheet
     c.matrix = null;
 
     // 6, 7, 9: Now playing: "Playing at …", AirPlay and the queue beside the skip buttons, the cover lower
     await c.play([for (final t in by('Journey').tracks) t.path]);
-    for (final (name, size) in [('390x844', const Size(390, 844)), ('320x568', const Size(320, 568)),
-        ('sideways', const Size(844, 390))]) {
-      await _pump(tester, c, NowPlaying(c: c), size: size,
-          insets: size.width > size.height ? const EdgeInsets.only(bottom: 21) : const EdgeInsets.only(top: 47, bottom: 34));
+    for (final (name, size) in [
+      ('390x844', const Size(390, 844)),
+      ('320x568', const Size(320, 568)),
+      ('sideways', const Size(844, 390)),
+    ]) {
+      await _pump(
+        tester,
+        c,
+        NowPlaying(c: c),
+        size: size,
+        insets: size.width > size.height
+            ? const EdgeInsets.only(bottom: 21)
+            : const EdgeInsets.only(top: 47, bottom: 34),
+      );
       await _shot(tester, 'fb10-09-now-playing-$name');
       _noOverflow(tester, 'now playing $name');
-      expect(tester.widget<Text>(find.byKey(const ValueKey('playing-at'))).data, 'Playing at FLAC 16\u00A0bit 44.1\u00A0kHz');
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('playing-at'))).data,
+        'Playing at FLAC 16\u00A0bit 44.1\u00A0kHz',
+      );
       final q = tester.getCenter(find.byTooltip('Queue, 6 after this'));
       expect(q.dy, closeTo(tester.getCenter(find.byTooltip('Next')).dy, 1));
       expect(q.dx, lessThanOrEqualTo(size.width - 16));
@@ -690,8 +854,7 @@ void main() {
     await _settle(tester);
     await _shot(tester, 'fb10-17-search-playing');
 
-    // 23, 24: Albums, the first shelf clear of the back arrow, which has no disc; on paper whatever plays (owner,
-    // 2026-12-03), so the arrow is charcoal
+    // 23, 24: Albums, the first shelf clear of the back arrow, which has no disc; on paper whatever plays, so the arrow is charcoal
     for (final (name, title) in [('dark', 'Pastel'), ('light', 'Trans-Europa')]) {
       await c.play([by(title).tracks.first.path]);
       await _pump(tester, c, Home(c: c));
@@ -702,8 +865,7 @@ void main() {
       expect(tester.widget<BackArrow>(find.byType(BackArrow)).colour, ink);
     }
 
-    // 11: Most played is paper whatever plays, its playing bar too (owner, 2026-12-03: album colour only on an album;
-    // it followed the album playing until then)
+    // 11: Most played is paper whatever plays, its playing bar too (album colour only on an album)
     c.history = [for (final x in a.take(3)) (path: x.tracks.first.path, at: DateTime(2026, 11, 1))];
     await c.play([by('Pastel').tracks.first.path]);
     await _pump(tester, c, RankedAlbums(c: c));
@@ -711,29 +873,48 @@ void main() {
     await c.play([by('Abbey').tracks.first.path]);
     await _settle(tester);
     expect(c.washTrace, isNot(before));
-    final painted = tester.widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((p) => p.painter).whereType<Watercolor>().map((w) => w.colour);
+    final painted = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .whereType<Watercolor>()
+        .map((w) => w.colour);
     expect(painted, isEmpty);
 
     // 14, 15, 16, 12: Settings: Read the library again says what it found; On My iPhone opens; Licences tidy
-    await tester.runAsync(c.rescan);                // makes the streamer (the folders read as none: put them back)
+    await tester.runAsync(c.rescan); // makes the streamer (the folders read as none: put them back)
     c.library = Library('', a);
     c.folders = ['/docs', '/storage/emulated/0/Music'];
-    final deck = const Computer(id: 'pi', name: "Sam's flacmn deck pro", host: '192.168.1.30', port: 8780, kind: 'deck');
+    final deck = const Computer(
+      id: 'pi',
+      name: "Sam's flacmn deck pro",
+      host: '192.168.1.30',
+      port: 8780,
+      kind: 'deck',
+    );
     c.streamer!
       ..remember(deck, [], deck: true)
-      ..learn('pi', {'cert_sha256': '', 'receive': {'free': 52300000000}});
-    c.receiver.connected = const Computer(id: 'mac', name: "flacmn on Sam's MacBook Air", host: '192.168.1.20', port: 55324);
+      ..learn('pi', {
+        'cert_sha256': '',
+        'receive': {'free': 52300000000},
+      });
+    c.receiver.connected = const Computer(
+      id: 'mac',
+      name: "flacmn on Sam's MacBook Air",
+      host: '192.168.1.20',
+      port: 55324,
+    );
     final opened = <String>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(const MethodChannel('flacmn_audio'), (call) async {
-      if (call.method == 'openFolder') opened.add((call.arguments as Map)['path'] as String);
-      return call.method == 'openFolder' ? true : null;
-    });
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('flacmn_audio'),
+      (call) async {
+        if (call.method == 'openFolder') opened.add((call.arguments as Map)['path'] as String);
+        return call.method == 'openFolder' ? true : null;
+      },
+    );
     await _pump(tester, c, SettingsScreen(c: c), platform: TargetPlatform.iOS);
-    expect(find.text("Sam's flacmn deck pro"), findsWidgets);           // 13: just the machine's name
+    expect(find.text("Sam's flacmn deck pro"), findsWidgets); // 13: just the machine's name
     expect(find.textContaining('flacmn deck on'), findsNothing);
-    // On My iPhone opens its page (Storage folded in, owner 2026-11-25), and Files from there
+    // On My iPhone opens its page (Storage folded in), and Files from there
     await _open(tester, find.text('On My iPhone'));
     expect(find.text('Storage'), findsNothing);
     await _shot(tester, 'fb10-16-own-folder');
@@ -743,18 +924,58 @@ void main() {
     await _back(tester);
     await _shot(tester, 'fb10-16-settings');
     await _open(tester, find.text("Sam's flacmn deck pro").last);
-    expect(find.text('Test away from home'), findsNothing);              // 12
+    expect(find.text('Test away from home'), findsNothing); // 12
     await _back(tester);
-    await _pump(tester, c, LicencesScreen(c: c, licences: Future.value([
-      (name: 'IBM Plex Mono', licence: 'SIL Open Font Licence 1.1', notice: 'Copyright © 2017 IBM Corp.', texts: ['Copyright © 2017 IBM Corp.\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.']),
-      (name: 'TeX Gyre Heros', licence: 'GUST Font Licence', notice: 'Copyright 2007–2009 B. Jackowski and J. M. Nowacki', texts: ['GUST Font License …']),
-      (name: 'crypto', licence: 'BSD 3-Clause', notice: 'Copyright 2015, the Dart project authors.', texts: ['Copyright 2015, the Dart project authors.\n\nRedistribution and use in source and binary forms …']),
-      (name: 'flutter', licence: 'BSD 3-Clause, MIT, Apache 2.0 and others', notice: 'Copyright 2014 The Flutter Authors. All rights reserved.', texts: ['…']),
-      (name: 'path_provider', licence: 'BSD 3-Clause', notice: 'Copyright 2013 The Flutter Authors. All rights reserved.', texts: ['…']),
-      (name: 'vector_graphics', licence: 'BSD 3-Clause', notice: 'Copyright 2013 The Flutter Authors. All rights reserved.', texts: ['…']),
-    ])), platform: TargetPlatform.iOS);
+    await _pump(
+      tester,
+      c,
+      LicencesScreen(
+        c: c,
+        licences: Future.value([
+          (
+            name: 'IBM Plex Mono',
+            licence: 'SIL Open Font Licence 1.1',
+            notice: 'Copyright © 2017 IBM Corp.',
+            texts: [
+              'Copyright © 2017 IBM Corp.\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.',
+            ],
+          ),
+          (
+            name: 'TeX Gyre Heros',
+            licence: 'GUST Font Licence',
+            notice: 'Copyright 2007–2009 B. Jackowski and J. M. Nowacki',
+            texts: ['GUST Font License …'],
+          ),
+          (
+            name: 'crypto',
+            licence: 'BSD 3-Clause',
+            notice: 'Copyright 2015, the Dart project authors.',
+            texts: ['Copyright 2015, the Dart project authors.\n\nRedistribution and use in source and binary forms …'],
+          ),
+          (
+            name: 'flutter',
+            licence: 'BSD 3-Clause, MIT, Apache 2.0 and others',
+            notice: 'Copyright 2014 The Flutter Authors. All rights reserved.',
+            texts: ['…'],
+          ),
+          (
+            name: 'path_provider',
+            licence: 'BSD 3-Clause',
+            notice: 'Copyright 2013 The Flutter Authors. All rights reserved.',
+            texts: ['…'],
+          ),
+          (
+            name: 'vector_graphics',
+            licence: 'BSD 3-Clause',
+            notice: 'Copyright 2013 The Flutter Authors. All rights reserved.',
+            texts: ['…'],
+          ),
+        ]),
+      ),
+      platform: TargetPlatform.iOS,
+    );
     await _shot(tester, 'fb10-16-licences');
-    expect(find.text('FONTS'), findsOneWidget);
+    expect(find.text('Fonts'), findsOneWidget);
     await _open(tester, find.text('IBM Plex Mono'));
     await _shot(tester, 'fb10-16-licence-text');
     await _back(tester);
@@ -771,17 +992,22 @@ void main() {
     expect(find.textContaining('stops sending'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 30));            // the deck screen's look for decks Bonjour misses
-    _noOverflow(tester, 'feedback 2026-11-10');
+    await tester.pump(const Duration(seconds: 30)); // the deck screen's look for decks Bonjour misses
+    _noOverflow(tester, 'rows and sheets');
   });
 
-  testWidgets('owner 2026-11-09: Now playing in two columns sideways, rows and Settings at large text, Play Next tint',
-      (tester) async {
+  testWidgets('Now playing in two columns sideways, rows and Settings at large text, Play Next tint', (tester) async {
     final c = await _collection(tester);
     await c.play([for (final t in c.library.albums[0].tracks) t.path]);
     // P2: sideways, the cover and every control are on screen without scrolling
     const sideways = Size(844, 390);
-    await _pump(tester, c, NowPlaying(c: c), size: sideways, insets: EdgeInsets.zero);
+    await _pump(
+      tester,
+      c,
+      NowPlaying(c: c),
+      size: sideways,
+      insets: EdgeInsets.zero,
+    );
     for (final f in [find.byTooltip('Next'), find.byTooltip('Previous'), find.byType(CoverArt)]) {
       final r = tester.getRect(f.first);
       expect(r.bottom <= sideways.height && r.top >= 0, isTrue, reason: '$f at $r');
@@ -789,9 +1015,10 @@ void main() {
     expect(tester.getRect(find.byType(CoverArt).first).right, lessThan(tester.getRect(find.byTooltip('Next')).left));
     // and drawn whole: the column holding them doesn't scroll (it did by 7 pt, clipping play/pause)
     final column = tester.state<ScrollableState>(
-        find.ancestor(of: find.byTooltip('Next'), matching: find.byType(Scrollable)).first);
+      find.ancestor(of: find.byTooltip('Next'), matching: find.byType(Scrollable)).first,
+    );
     expect(column.position.maxScrollExtent, 0);
-    // P3: at AX3 and up a card's title takes two lines (the cards again, owner 2026-12-03, later)
+    // P3: at AX3 and up a card's title takes two lines (the cards again, later)
     await _pump(tester, c, Albums(c: c), text: 2.4);
     // (only the first rows are built at this size, so look at the first)
     expect(tester.widget<Text>(find.text(c.library.albums.first.title).first).maxLines, 2);
@@ -823,7 +1050,12 @@ void main() {
     final c = await _collection(tester);
     final pl = c.newPlaylist('Evening');
     for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-      await _pump(tester, c, PlaylistScreen(c: c, pl: pl), platform: platform);
+      await _pump(
+        tester,
+        c,
+        PlaylistScreen(c: c, pl: pl),
+        platform: platform,
+      );
       await _open(tester, find.byTooltip('More for Evening'));
       await _open(tester, find.text('Delete playlist'));
       expect(find.byType(AlertDialog), findsNothing, reason: platform.name);
@@ -835,21 +1067,28 @@ void main() {
     }
   });
 
-  testWidgets('a screen reader can queue an album from the list, and the playing bar says Play or Pause',
-      (tester) async {
+  testWidgets('a screen reader can queue an album from the list, and the playing bar says Play or Pause', (
+    tester,
+  ) async {
     final c = await _collection(tester);
     final semantics = tester.ensureSemantics();
     await _pump(tester, c, Albums(c: c));
     final row = tester.getSemantics(find.text('Abbey Road'));
-    expect(row.flagsCollection.isButton, isTrue);                   // a button, not an image
+    expect(row.flagsCollection.isButton, isTrue); // a button, not an image
     expect(row.flagsCollection.isImage, isFalse);
-    final queue = row.getSemanticsData().customSemanticsActionIds!
-        .map(CustomSemanticsAction.getAction).firstWhere((a) => a!.label == 'Add to Queue')!;
-    tester.binding.renderViews.first.owner!.semanticsOwner!
-        .performAction(row.id, SemanticsAction.customAction, CustomSemanticsAction.getIdentifier(queue));
+    final queue = row
+        .getSemanticsData()
+        .customSemanticsActionIds!
+        .map(CustomSemanticsAction.getAction)
+        .firstWhere((a) => a!.label == 'Add to Queue')!;
+    tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+      row.id,
+      SemanticsAction.customAction,
+      CustomSemanticsAction.getIdentifier(queue),
+    );
     await _settle(tester);
     expect(c.queue, [for (final t in c.library.albums.firstWhere((a) => a.title == 'Abbey Road').tracks) t.path]);
-    expect(find.bySemanticsLabel(RegExp('^(Play|Pause)\$')), findsOneWidget);   // the bar's button
+    expect(find.bySemanticsLabel(RegExp('^(Play|Pause)\$')), findsOneWidget); // the bar's button
     semantics.dispose();
   });
 
@@ -870,28 +1109,31 @@ void main() {
     }
   });
 
-  // The owner's design calls of 2026-11-30 (desktop the reference): paper with nothing queued, an outlined Play,
+  // The design calls (desktop the reference): paper with nothing queued, an outlined Play,
   // desktop's thin icons; and after trying the build the same day: light only (no dark mode), Home's cover row back,
   // the album page left-aligned
-  testWidgets('design calls 2026-11-30: the main screens, a sheet and an alert', (tester) async {
+  testWidgets('design: the main screens, a sheet and an alert', (tester) async {
     const n = 'light';
     final c = await _collection(tester);
     Album by(String t) => c.library.albums.firstWhere((a) => a.title.startsWith(t));
-    Iterable<Color> washes() => tester.widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((p) => p.painter).whereType<Watercolor>().map((w) => w.colour);
+    Iterable<Color> washes() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((p) => p.painter)
+        .whereType<Watercolor>()
+        .map((w) => w.colour);
 
     // nothing queued: paper, never the most played album's colour
     c.history = [for (final a in c.library.albums.take(3)) (path: a.tracks.first.path, at: DateTime(2026, 11, 1))];
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
     expect(c.washTrace, isNull);
     expect(washes(), isEmpty);
-    expect(find.text('MOST PLAYED'), findsOneWidget);           // the shelf under the words (owner, 2026-12-03)
+    expect(find.text('Most played'), findsOneWidget); // the shelf under the words
     expect(find.byType(CoverArt), findsWidgets);
     await _shot(tester, 'd30-home-$n');
     await _open(tester, find.text('Albums'));
     await _shot(tester, 'd30-albums-$n');
     await _pump(tester, c, SettingsScreen(c: c), platform: TargetPlatform.iOS);
-    expect(find.text('APPEARANCE'), findsNothing);              // no dark mode on the phone
+    expect(find.text('Appearance'), findsNothing); // no dark mode on the phone
     await _shot(tester, 'd30-settings-$n');
     await tester.scrollUntilVisible(find.text('Licences'), 200);
     await _settle(tester);
@@ -899,8 +1141,15 @@ void main() {
 
     // an album page: Play outlined in the wash's ink, no fill; dark and light washes
     for (final t in ['Pastel', 'Trans-Europa']) {
-      await _pump(tester, c, AlbumScreen(c: c, album: by(t)), platform: TargetPlatform.iOS);
-      final play = tester.widget<OutlinedButton>(find.ancestor(of: find.text('Play'), matching: find.byType(OutlinedButton)));
+      await _pump(
+        tester,
+        c,
+        AlbumScreen(c: c, album: by(t)),
+        platform: TargetPlatform.iOS,
+      );
+      final play = tester.widget<OutlinedButton>(
+        find.ancestor(of: find.text('Play'), matching: find.byType(OutlinedButton)),
+      );
       final on = inkOn(scopeColour(by(t)));
       expect(play.style!.side!.resolve({})!.color, on);
       expect(play.style!.side!.resolve({})!.width, 1.2);
@@ -925,7 +1174,7 @@ void main() {
     await c.clearUpNext();
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
     expect(c.washTrace, by('Pastel').trace);
-    c.queue = [];                               // Now playing emptied
+    c.queue = []; // Now playing emptied
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
     expect(c.washTrace, isNull);
     await _pump(tester, c, NowPlaying(c: c), platform: TargetPlatform.iOS);
@@ -935,17 +1184,45 @@ void main() {
 
   testWidgets("every glyph, desktop's thin outline icons, at the sizes the app draws them", (tester) async {
     const sizes = [14.0, 18.0, 22.0, 28.0, 38.0, 72.0];
-    await tester.pumpWidget(RepaintBoundary(key: _root, child: Directionality(textDirection: TextDirection.ltr,
-        child: ColoredBox(color: scr, child: Wrap(children: [
-          for (final (bg, fg) in [(scr, ink), (ink, scr)])
-            ColoredBox(color: bg, child: Padding(padding: const EdgeInsets.all(8), child: Column(
-                mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final g in Glyph.values)
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (final s in sizes) Padding(padding: const EdgeInsets.all(3), child: SpcIcon(g, size: s, color: fg)),
-                ]),
-            ]))),
-        ])))));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _root,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: ColoredBox(
+            color: scr,
+            child: Wrap(
+              children: [
+                for (final (bg, fg) in [(scr, ink), (ink, scr)])
+                  ColoredBox(
+                    color: bg,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final g in Glyph.values)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (final s in sizes)
+                                  Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: SpcIcon(g, size: s, color: fg),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     tester.view.physicalSize = const Size(1000, 3600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -965,14 +1242,24 @@ void main() {
     });
   });
 
-  // ---- the audit of 2026-12-03 (flacmn-lab docs/audit-2026-12-03: intent/phone.md, impeccable/phone.md)
+  // ---- contrast, sizes and Reduce Motion
 
-  /// [a] with no cover and no colour: paper on paper, the case the audit found invisible.
-  Album bare(Album a) => Album(dir: '${a.dir} (no cover)', artist: a.artist, title: a.title, year: a.year, quality: a.quality,
-      fmt: a.fmt, rate: a.rate, colour: '', size: a.size, tracks: a.tracks, added: a.added);
+  /// [a] with no cover and no colour: paper on paper, the case that was invisible.
+  Album bare(Album a) => Album(
+    dir: '${a.dir} (no cover)',
+    artist: a.artist,
+    title: a.title,
+    year: a.year,
+    quality: a.quality,
+    fmt: a.fmt,
+    rate: a.rate,
+    colour: '',
+    size: a.size,
+    tracks: a.tracks,
+    added: a.added,
+  );
 
-  testWidgets("audit 2026-12-03 P1-1: the Queue's playing title reads on paper; its mark 3:1 or charcoal",
-      (tester) async {
+  testWidgets("the Queue's playing title reads on paper; its mark 3:1 or charcoal", (tester) async {
     final c = await _collection(tester);
     final yellow = c.library.albums.firstWhere((a) => a.title == 'Trans-Europa Express');
     final none = bare(c.library.albums.firstWhere((a) => a.title == 'Homogenic'));
@@ -994,8 +1281,7 @@ void main() {
     }
   });
 
-  testWidgets("audit 2026-12-03 P1-2: an album page's back arrow is 3:1 on a light album and one with no cover",
-      (tester) async {
+  testWidgets("an album page's back arrow is 3:1 on a light album and one with no cover", (tester) async {
     final c = await _collection(tester);
     final yellow = c.library.albums.firstWhere((a) => a.title == 'Trans-Europa Express');
     final none = bare(c.library.albums.firstWhere((a) => a.title == 'Homogenic'));
@@ -1003,24 +1289,42 @@ void main() {
     c.library = Library('', [...c.library.albums.where((a) => a.title != 'Homogenic'), none]);
     for (final a in [yellow, none, dark]) {
       await _pump(tester, c, const SizedBox(), platform: TargetPlatform.iOS);
-      Navigator.of(tester.element(find.byType(SizedBox).first)).push(MaterialPageRoute<void>(builder: (_) => AlbumScreen(c: c, album: a)));
+      Navigator.of(tester.element(find.byType(SizedBox).first)).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AlbumScreen(c: c, album: a),
+        ),
+      );
       await _settle(tester);
       final arrow = IconTheme.of(tester.element(find.byType(BackGlyph))).color!;
       final wash = scopeColour(a);
       expect(contrastRatio(arrow, wash), greaterThanOrEqualTo(3), reason: a.title);
-      if (a == dark) expect(arrow, scr, reason: 'off-white where it reads (owner, 2026-11-12)');
+      if (a == dark) expect(arrow, scr, reason: 'off-white where it reads');
       // a cover-less tile has an edge on paper (P2-9)
       if (a == none) {
         expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color == sunk), findsWidgets);
       }
-      await _shot(tester, 'a03-album-${a == none ? 'no-cover' : a == yellow ? 'light' : 'dark'}');
+      await _shot(
+        tester,
+        'a03-album-${a == none
+            ? 'no-cover'
+            : a == yellow
+            ? 'light'
+            : 'dark'}',
+      );
     }
   });
 
-  testWidgets('audit 2026-12-03 P1-3: the bar title is whole at 3.1x text, on the smallest phone too', (tester) async {
+  testWidgets('the bar title is whole at 3.1x text, on the smallest phone too', (tester) async {
     final c = await _collection(tester);
     for (final size in [const Size(390, 844), const Size(320, 568)]) {
-      await _pump(tester, c, Home(c: c), size: size, text: 3.1, platform: TargetPlatform.iOS);
+      await _pump(
+        tester,
+        c,
+        Home(c: c),
+        size: size,
+        text: 3.1,
+        platform: TargetPlatform.iOS,
+      );
       for (final page in ['Albums', 'Artists', 'Playlists']) {
         await _open(tester, find.text(page).first);
         final title = find.descendant(of: find.byType(Row), matching: find.text(page)).first;
@@ -1038,11 +1342,17 @@ void main() {
     }
   });
 
-  testWidgets('audit 2026-12-03: long titles whole at 3.1x on the album page and Now playing', (tester) async {
+  testWidgets('long titles whole at 3.1x on the album page and Now playing', (tester) async {
     final c = await _collection(tester);
     final a = c.library.albums.firstWhere((a) => a.title.startsWith('Lift Your'));
     await c.play([for (final t in a.tracks) t.path], 2);
-    await _pump(tester, c, AlbumScreen(c: c, album: a), text: 3.1, platform: TargetPlatform.iOS);
+    await _pump(
+      tester,
+      c,
+      AlbumScreen(c: c, album: a),
+      text: 3.1,
+      platform: TargetPlatform.iOS,
+    );
     expect(tester.renderObject<RenderParagraph>(find.text(a.title).first).didExceedMaxLines, isFalse);
     await _shot(tester, 'a03-album-title-3.1x');
     await _pump(tester, c, NowPlaying(c: c), text: 3.1, platform: TargetPlatform.iOS);
@@ -1052,11 +1362,16 @@ void main() {
     _noOverflow(tester, 'long titles at 3.1x');
   });
 
-  testWidgets('audit 2026-12-03 P2-3, P2-4: sideways, Home shows its four words, Albums more covers across',
-      (tester) async {
+  testWidgets('sideways, Home shows its four words, Albums more covers across', (tester) async {
     final c = await _collection(tester);
-    await _pump(tester, c, Home(c: c), size: const Size(844, 390), insets: const EdgeInsets.only(bottom: 21),
-        platform: TargetPlatform.iOS);
+    await _pump(
+      tester,
+      c,
+      Home(c: c),
+      size: const Size(844, 390),
+      insets: const EdgeInsets.only(bottom: 21),
+      platform: TargetPlatform.iOS,
+    );
     for (final w in ['Albums', 'Artists', 'Playlists', 'Search']) {
       final r = tester.getRect(find.text(w));
       expect(r.bottom, lessThanOrEqualTo(390), reason: '$w on screen');
@@ -1071,18 +1386,18 @@ void main() {
     _noOverflow(tester, 'sideways');
   });
 
-  testWidgets("audit 2026-12-03 P2-5: Search's albums are cards on paper, no album-colour band", (tester) async {
+  testWidgets("Search's albums are cards on paper, no album-colour band", (tester) async {
     final c = await _collection(tester);
     await _pump(tester, c, Search(c: c), platform: TargetPlatform.iOS);
     await tester.enterText(find.byType(TextField), 'a');
     await _settle(tester);
     final title = tester.widget<Text>(find.text('Abbey Road').first);
-    expect(title.style?.color, ink);                                // the page's ink, not a band's
+    expect(title.style?.color, ink); // the page's ink, not a band's
     await _shot(tester, 'a03-search-albums');
     _noOverflow(tester, 'search');
   });
 
-  testWidgets('audit 2026-12-03 P2-1: with Reduce Motion the playing mark is a still dot', (tester) async {
+  testWidgets('with Reduce Motion the playing mark is a still dot', (tester) async {
     final c = await _collection(tester);
     final a = c.library.albums.first;
     await c.play([for (final t in a.tracks) t.path]);
@@ -1093,8 +1408,7 @@ void main() {
     expect(find.byKey(const ValueKey('scope-still')), findsWidgets);
   });
 
-  testWidgets('audit 2026-12-03: a failure is said on the screen it happened on; on Home its row says it',
-      (tester) async {
+  testWidgets('a failure is said on the screen it happened on; on Home its row says it', (tester) async {
     final c = await _collection(tester);
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
     await _open(tester, find.text('Albums'));
@@ -1112,11 +1426,16 @@ void main() {
     expect(find.text('Not here'), findsNothing, reason: 'Home has its row');
   });
 
-  testWidgets("audit 2026-12-03: the sheet's rows are buttons, and Play Next from it says so", (tester) async {
+  testWidgets("the sheet's rows are buttons, and Play Next from it says so", (tester) async {
     final c = await _collection(tester);
     final a = c.library.albums.first;
     await c.play([for (final t in a.tracks) t.path]);
-    await _pump(tester, c, AlbumScreen(c: c, album: a), platform: TargetPlatform.iOS);
+    await _pump(
+      tester,
+      c,
+      AlbumScreen(c: c, album: a),
+      platform: TargetPlatform.iOS,
+    );
     await tester.tap(find.byTooltip('More for ${a.title}'));
     await _settle(tester);
     final h = tester.ensureSemantics();
@@ -1128,8 +1447,7 @@ void main() {
     await _shot(tester, 'a03-play-next-note');
   });
 
-  testWidgets('audit 2026-12-03: an album card holds for its sheet, in Albums as on an artist\'s page; no swipe',
-      (tester) async {
+  testWidgets('an album card holds for its sheet, in Albums as on an artist\'s page; no swipe', (tester) async {
     final c = await _collection(tester);
     await _pump(tester, c, Albums(c: c), platform: TargetPlatform.iOS);
     await tester.longPress(find.text('Abbey Road'));
@@ -1138,22 +1456,26 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await _settle(tester);
     final artist = c.artistOf(c.library.albums.first)!;
-    await _pump(tester, c, ArtistScreen(c: c, name: artist.name, albums: artist.albums), platform: TargetPlatform.iOS);
+    await _pump(
+      tester,
+      c,
+      ArtistScreen(c: c, name: artist.name, albums: artist.albums),
+      platform: TargetPlatform.iOS,
+    );
     await tester.drag(find.byType(CoverArt).first, const Offset(250, 0));
     await _settle(tester);
-    expect(find.byKey(const ValueKey('swipe-done')), findsNothing);    // no swipe on cards, here as in Albums
+    expect(find.byKey(const ValueKey('swipe-done')), findsNothing); // no swipe on cards, here as in Albums
     await tester.longPress(find.byType(CoverArt).first);
     await _settle(tester);
     expect(find.text('Add to Queue'), findsOneWidget);
   });
 
-  testWidgets('audit 2026-12-03: no music yet, a quiet way to connect a Deck, also on Receive', (tester) async {
+  testWidgets('no music yet: no Deck on the first screen; Receive still offers it before one is paired', (
+    tester,
+  ) async {
     final c = await _collection(tester, music: false);
     await _pump(tester, c, Home(c: c), platform: TargetPlatform.iOS);
-    expect(find.text('Connect a Deck'), findsOneWidget);
-    await _shot(tester, 'a03-first-run-deck');
-    await _open(tester, find.text('Connect a Deck'));
-    expect(find.text('Stream from'), findsOneWidget);
+    expect(find.text('Connect a Deck'), findsNothing); // two ways only
     await _pump(tester, c, ReceiveScreen(c: c), platform: TargetPlatform.iOS);
     expect(find.text('Connect a Deck'), findsOneWidget);
     await _shot(tester, 'a03-receive-deck');

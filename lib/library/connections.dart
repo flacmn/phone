@@ -15,16 +15,22 @@ import 'dart:math' as math;
 import 'rules.dart';
 
 const _weight = {'artist': 1.0, 'producer': 0.9, 'writer': 0.6, 'musician': 0.6, 'engineer': 0.45, 'label': 0.15};
-const roleNames = {'artist': 'Artist', 'producer': 'Producer', 'writer': 'Writer', 'musician': 'Musician',
-    'engineer': 'Engineer', 'label': 'Label'};
-const _hubMax = 80;           // someone on more albums than this (a big label) links nothing on their own
+const roleNames = {
+  'artist': 'Artist',
+  'producer': 'Producer',
+  'writer': 'Writer',
+  'musician': 'Musician',
+  'engineer': 'Engineer',
+  'label': 'Label',
+};
+const _hubMax = 80; // someone on more albums than this (a big label) links nothing on their own
 
 /// One album near another, and the people between them (strongest first).
 class Connection {
   const Connection(this.album, this.title, this.artist, this.own, this.via, this.score);
-  final int album;              // its place in the matrix
+  final int album; // its place in the matrix
   final String title, artist;
-  final bool own;               // in the desktop's library (else one of a few the people on yours also made)
+  final bool own; // in the desktop's library (else one of a few the people on yours also made)
   final List<({String name, String role})> via;
   final double score;
 }
@@ -95,7 +101,10 @@ class Matrix {
   Map<String, List<String>> credits(int album) {
     final out = <String, List<String>>{};
     for (final role in _weight.keys) {
-      final ns = {for (final (p, r) in creditsOf[album]) if (r == role) names[p]}.toList();
+      final ns = {
+        for (final (p, r) in creditsOf[album])
+          if (r == role) names[p],
+      }.toList();
       if (ns.isNotEmpty) out[roleNames[role]!] = ns;
     }
     return out;
@@ -133,6 +142,7 @@ class Matrix {
       vs.sort((a, b) => b.w.compareTo(a.w));
       return [for (final v in vs) (name: v.name, role: v.role)];
     }
+
     return [
       for (final o in order.take(max))
         Connection(o, titles[o], artists[o], o < own.length && own[o] == 1, people(o), near[o] ?? scores[o] ?? 0),
@@ -144,7 +154,10 @@ class Matrix {
     final n = _j['near'];
     if (n is! Map) return const {};
     final a = _ints(n['album']), t = _ints(n['to']), s = _ints(n['score']);
-    return {for (var k = 0; k < a.length && k < t.length; k++) if (a[k] == album) t[k]: (k < s.length ? s[k] : 0) / 100};
+    return {
+      for (var k = 0; k < a.length && k < t.length; k++)
+        if (a[k] == album) t[k]: (k < s.length ? s[k] : 0) / 100,
+    };
   }
 }
 

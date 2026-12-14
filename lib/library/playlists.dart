@@ -13,15 +13,15 @@ import 'rules.dart';
 
 class Playlist {
   Playlist(this.name, [List<String>? tracks, this.id, this.computer, int? updated, Map<String, Mark>? marks])
-      : tracks = tracks ?? [],
-        marks = marks ?? {},
-        updated = updated ?? nowSeconds();
+    : tracks = tracks ?? [],
+      marks = marks ?? {},
+      updated = updated ?? nowSeconds();
   String name;
-  final List<String> tracks;    // absolute paths; a track may no longer exist (moved, or its folder forgotten)
-  String? id;                   // its id on desktop flacmn, once synced with it
-  String? computer;             // that computer's id
-  int updated;                  // when it last changed, seconds since 1970 (the newer edit wins when syncing)
-  final Map<String, Mark> marks;  // Liked songs only: each song's last like or unlike, and when (merged song by song)
+  final List<String> tracks; // absolute paths; a track may no longer exist (moved, or its folder forgotten)
+  String? id; // its id on desktop flacmn, once synced with it
+  String? computer; // that computer's id
+  int updated; // when it last changed, seconds since 1970 (the newer edit wins when syncing)
+  final Map<String, Mark> marks; // Liked songs only: each song's last like or unlike, and when (merged song by song)
 }
 
 /// A like or an unlike of a song, and when (seconds since 1970).
@@ -37,7 +37,7 @@ void mark(Playlist liked, String path, bool yes, [int? at]) {
   liked.marks.removeWhere((s, m) => m.liked ? !liked.tracks.contains(s) : now - m.at >= keepUnliked);
 }
 
-/// Liked songs (owner, 2026-11-25): the playlist with this id, always there and first, never renamed or deleted; a
+/// Liked songs: the playlist with this id, always there and first, never renamed or deleted; a
 /// heart on a song puts it at the top (liked) or takes it out. It syncs with every computer under the same id
 /// (docs/receive-from-desktop.md, "Liked songs"), so it has no `computer`.
 const likedId = 'liked', likedName = 'Liked songs';
@@ -66,10 +66,14 @@ String streamCache = '';
 
 String _stored(String t, String docs) => p.isWithin(docs, t)
     ? '$_docsTag${p.relative(t, from: docs)}'
-    : streamCache.isNotEmpty && p.isWithin(streamCache, t) ? '$_streamTag${p.relative(t, from: streamCache)}' : t;
+    : streamCache.isNotEmpty && p.isWithin(streamCache, t)
+    ? '$_streamTag${p.relative(t, from: streamCache)}'
+    : t;
 String _read(String t, String docs) => t.startsWith(_docsTag)
     ? p.join(docs, t.substring(_docsTag.length))
-    : t.startsWith(_streamTag) && streamCache.isNotEmpty ? p.join(streamCache, t.substring(_streamTag.length)) : t;
+    : t.startsWith(_streamTag) && streamCache.isNotEmpty
+    ? p.join(streamCache, t.substring(_streamTag.length))
+    : t;
 
 /// Write [json] to [file] whole: a crash mid-write leaves the old file.
 void _write(String file, Object json) {
@@ -88,11 +92,17 @@ List<Playlist> loadPlaylists(String file, {required String docs}) => loadPlaylis
     return (
       playlists: withLiked([
         for (final pl in j['playlists'] as List)
-          Playlist((pl as Map)['name'] as String, [for (final t in pl['tracks'] as List) _read(t as String, docs)],
-              pl['id'] as String?, pl['computer'] as String?, pl['updated'] as int? ?? 0, {
-                for (final MapEntry(:key, :value) in ((pl['marks'] as Map?) ?? const {}).entries)
-                  _read(key as String, docs): (liked: (value as List)[0] == 1, at: (value[1] as num).toInt()),
-              }),
+          Playlist(
+            (pl as Map)['name'] as String,
+            [for (final t in pl['tracks'] as List) _read(t as String, docs)],
+            pl['id'] as String?,
+            pl['computer'] as String?,
+            pl['updated'] as int? ?? 0,
+            {
+              for (final MapEntry(:key, :value) in ((pl['marks'] as Map?) ?? const {}).entries)
+                _read(key as String, docs): (liked: (value as List)[0] == 1, at: (value[1] as num).toInt()),
+            },
+          ),
       ]),
       deleted: [
         for (final d in j['deleted'] as List? ?? const [])
@@ -100,8 +110,9 @@ List<Playlist> loadPlaylists(String file, {required String docs}) => loadPlaylis
       ],
     );
   } on FileSystemException {
-    return (playlists: withLiked([]), deleted: []);   // none made yet
-  } on Object {                     // unreadable: put it aside rather than let the next save write over it
+    return (playlists: withLiked([]), deleted: []); // none made yet
+  } on Object {
+    // unreadable: put it aside rather than let the next save write over it
     _setAside(file);
     return (playlists: withLiked([]), deleted: []);
   }
@@ -115,25 +126,36 @@ void _setAside(String file) {
   }
 }
 
-void savePlaylists(String file, List<Playlist> lists, {required String docs, List<DeletedPlaylist> deleted = const []}) =>
-    _write(file, {
-      'version': 1,
-      'playlists': [
-        for (final pl in lists)
-          {
-            'name': pl.name, 'tracks': [for (final t in pl.tracks) _stored(t, docs)], 'updated': pl.updated,
-            if (pl.id != null) 'id': pl.id, if (pl.computer != null) 'computer': pl.computer,
-            if (pl.marks.isNotEmpty)
-              'marks': {for (final MapEntry(:key, :value) in pl.marks.entries) _stored(key, docs): [value.liked ? 1 : 0, value.at]},
+void savePlaylists(
+  String file,
+  List<Playlist> lists, {
+  required String docs,
+  List<DeletedPlaylist> deleted = const [],
+}) => _write(file, {
+  'version': 1,
+  'playlists': [
+    for (final pl in lists)
+      {
+        'name': pl.name,
+        'tracks': [for (final t in pl.tracks) _stored(t, docs)],
+        'updated': pl.updated,
+        if (pl.id != null) 'id': pl.id,
+        if (pl.computer != null) 'computer': pl.computer,
+        if (pl.marks.isNotEmpty)
+          'marks': {
+            for (final MapEntry(:key, :value) in pl.marks.entries) _stored(key, docs): [value.liked ? 1 : 0, value.at],
           },
-      ],
-      if (deleted.isNotEmpty)
-        'deleted': [for (final d in deleted) {'id': d.id, 'computer': d.computer, 'updated': d.updated}],
-    });
+      },
+  ],
+  if (deleted.isNotEmpty)
+    'deleted': [
+      for (final d in deleted) {'id': d.id, 'computer': d.computer, 'updated': d.updated},
+    ],
+});
 
 /// The play queue as it was left: its tracks, which one was playing and how far into it (seconds); whether it was
 /// shuffled, with the order to go back to when shuffle goes off ([order]: null when not shuffled); and the repeat
-/// mode (0 off, 1 the queue, 2 the song). Files from before 2026-12-04 have none of the last three.
+/// mode (0 off, 1 the queue, 2 the song). Older files have none of the last three.
 typedef SavedQueue = ({List<String> tracks, int index, double position, List<String>? order, int repeat});
 
 SavedQueue? loadQueue(String file, {required String docs}) {
@@ -142,21 +164,27 @@ SavedQueue? loadQueue(String file, {required String docs}) {
     final tracks = [for (final t in j['tracks'] as List) _read(t as String, docs)];
     if (tracks.isEmpty) return null;
     final order = j['order'] as List?;
-    return (tracks: tracks, index: (j['index'] as int).clamp(0, tracks.length - 1),
-        position: (j['position'] as num).toDouble(),
-        order: order == null ? null : [for (final t in order) _read(t as String, docs)],
-        repeat: ((j['repeat'] as int?) ?? 0).clamp(0, 2));
-  } on Object {                     // none saved yet, or unreadable: start with an empty queue
+    return (
+      tracks: tracks,
+      index: (j['index'] as int).clamp(0, tracks.length - 1),
+      position: (j['position'] as num).toDouble(),
+      order: order == null ? null : [for (final t in order) _read(t as String, docs)],
+      repeat: ((j['repeat'] as int?) ?? 0).clamp(0, 2),
+    );
+  } on Object {
+    // none saved yet, or unreadable: start with an empty queue
     return null;
   }
 }
 
 void saveQueue(String file, SavedQueue q, {required String docs}) => _write(file, {
-      'version': 1, 'index': q.index, 'position': q.position,
-      'tracks': [for (final t in q.tracks) _stored(t, docs)],
-      if (q.order != null) 'order': [for (final t in q.order!) _stored(t, docs)],
-      if (q.repeat != 0) 'repeat': q.repeat,
-    });
+  'version': 1,
+  'index': q.index,
+  'position': q.position,
+  'tracks': [for (final t in q.tracks) _stored(t, docs)],
+  if (q.order != null) 'order': [for (final t in q.order!) _stored(t, docs)],
+  if (q.repeat != 0) 'repeat': q.repeat,
+});
 
 /// One song played: which, and when.
 typedef Play = ({String path, DateTime at});
@@ -173,7 +201,7 @@ List<Play> loadHistory(String file, {required String docs}) {
         (path: _read((e as List)[0] as String, docs), at: DateTime.fromMillisecondsSinceEpoch((e[1] as int) * 1000)),
     ];
   } on FileSystemException {
-    return [];                      // nothing played yet
+    return []; // nothing played yet
   } on Object {
     _setAside(file);
     return [];
@@ -181,11 +209,13 @@ List<Play> loadHistory(String file, {required String docs}) {
 }
 
 void saveHistory(String file, List<Play> plays, {required String docs}) => _write(file, {
-      'version': 1,
-      'plays': [for (final e in plays) [_stored(e.path, docs), e.at.millisecondsSinceEpoch ~/ 1000]],
-    });
+  'version': 1,
+  'plays': [
+    for (final e in plays) [_stored(e.path, docs), e.at.millisecondsSinceEpoch ~/ 1000],
+  ],
+});
 
-// ---- M3U (feature audit 2026-12-04, §3 D: playlists in and out as M3U8)
+// ---- M3U (playlists in and out as M3U8)
 
 /// A song as an M3U line gives it: where it was, and what its `#EXTINF` said (artist and title, seconds; -1 unknown).
 typedef M3uEntry = ({String location, String artist, String title, int seconds});
@@ -235,7 +265,7 @@ List<String>? _locationParts(String location, {bool decode = false}) {
   if (url) {
     s = s.substring(5).replaceFirst(RegExp(r'^//(localhost)?', caseSensitive: false), '');
   } else if (RegExp(r'^[a-z][a-z0-9+.-]+://', caseSensitive: false).hasMatch(s)) {
-    return null;                                         // http(s), rtsp: not a file
+    return null; // http(s), rtsp: not a file
   }
   if (url || decode) {
     try {
@@ -265,7 +295,10 @@ typedef M3uSong = ({String path, String artist, String title});
 class M3uMatcher {
   M3uMatcher(Iterable<M3uSong> songs) {
     for (final s in songs) {
-      final parts = [for (final x in p.split(s.path)) if (x != p.separator) plainName(x)];
+      final parts = [
+        for (final x in p.split(s.path))
+          if (x != p.separator) plainName(x),
+      ];
       if (parts.isEmpty) continue;
       final song = (path: s.path, parts: parts);
       (_byStem[_stem(parts.last)] ??= []).add(song);
@@ -290,11 +323,11 @@ class M3uMatcher {
     var best = <({String path, List<String> parts})>[];
     var top = 0;
     for (final c in cands) {
-      var k = 1;                                         // the name matches; then how many folders above it
+      var k = 1; // the name matches; then how many folders above it
       while (k < want.length && k < c.parts.length && want[want.length - 1 - k] == c.parts[c.parts.length - 1 - k]) {
         k++;
       }
-      final score = k * 2 + (want.last == c.parts.last ? 1 : 0);      // the same extension breaks a tie
+      final score = k * 2 + (want.last == c.parts.last ? 1 : 0); // the same extension breaks a tie
       if (score > top) {
         top = score;
         best = [c];
@@ -309,13 +342,13 @@ class M3uMatcher {
     return named.length == 1 || (named.isNotEmpty && e.title.isNotEmpty) ? named.first.path : null;
   }
 
-  bool _tagsAgree(M3uEntry e, String path) => _byTitle[plainName(e.title)]?.contains(path) ?? false;  // the title
+  bool _tagsAgree(M3uEntry e, String path) => _byTitle[plainName(e.title)]?.contains(path) ?? false; // the title
 
   String? _byTags(M3uEntry e) {
     if (e.title.isEmpty) return null;
     if (e.artist.isNotEmpty) return _byName['${plainName(e.artist)}\u0000${plainName(e.title)}']?.first;
     final t = _byTitle[plainName(e.title)];
-    return t != null && t.length == 1 ? t.first : null;    // a title alone, only when one song has it
+    return t != null && t.length == 1 ? t.first : null; // a title alone, only when one song has it
   }
 }
 
@@ -343,7 +376,9 @@ String m3uText(String name, List<({String path, M3uSong? song, double seconds})>
   final b = StringBuffer('#EXTM3U\n#PLAYLIST:${one(name)}\n');
   for (final s in songs) {
     if (s.song case final t?) {
-      b.write('#EXTINF:${s.seconds.round()},${t.artist.isEmpty ? one(t.title) : '${one(t.artist)} - ${one(t.title)}'}\n');
+      b.write(
+        '#EXTINF:${s.seconds.round()},${t.artist.isEmpty ? one(t.title) : '${one(t.artist)} - ${one(t.title)}'}\n',
+      );
     }
     b.write('${s.path}\n');
   }

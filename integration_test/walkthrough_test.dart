@@ -69,14 +69,14 @@ void main() {
     await shot('05-albums-with-bar');
     await tester.pageBack();
     await settle(1500);
-    await shot('05b-home-playing');                              // Recently added, with the playing bar
+    await shot('05b-home-playing'); // Recently added, with the playing bar
 
-    await tester.tap(find.byType(NowBar));                     // the now-playing bar at the bottom
+    await tester.tap(find.byType(NowBar)); // the now-playing bar at the bottom
     await settle(1500);
     await shot('06-now-playing-cover');
-    await tester.tap(find.byTooltip(RegExp('^More')).first);              // the … in the top right
+    await tester.tap(find.byTooltip(RegExp('^More')).first); // the … in the top right
     await shot('07b-now-playing-menu');
-    await tester.tapAt(const Offset(20, 120));                   // close it
+    await tester.tapAt(const Offset(20, 120)); // close it
     await settle();
     await tester.tap(find.byTooltip(RegExp('^Queue')));
     await shot('08-up-next');
@@ -85,7 +85,7 @@ void main() {
     await settle();
     await tester.pageBack();
     await settle();
-    await shot('08b-home-paused');                               // recently added, nothing playing
+    await shot('08b-home-paused'); // recently added, nothing playing
 
     await tester.tap(find.text('Settings'));
     await shot('09-music-folder');

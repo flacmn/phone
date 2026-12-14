@@ -11,8 +11,12 @@ import 'dart:typed_data';
 
 /// The tags that say a song's loudness, upper case, as in a FLAC's Vorbis comments.
 const gainKeys = {
-  'REPLAYGAIN_TRACK_GAIN', 'REPLAYGAIN_TRACK_PEAK', 'REPLAYGAIN_ALBUM_GAIN', 'REPLAYGAIN_ALBUM_PEAK',
-  'R128_TRACK_GAIN', 'R128_ALBUM_GAIN',
+  'REPLAYGAIN_TRACK_GAIN',
+  'REPLAYGAIN_TRACK_PEAK',
+  'REPLAYGAIN_ALBUM_GAIN',
+  'REPLAYGAIN_ALBUM_PEAK',
+  'R128_TRACK_GAIN',
+  'R128_ALBUM_GAIN',
 };
 
 /// A song's ReplayGain: dB to the −18 LUFS reference, and its peak (1.0 is full scale). Null where the tags don't say.
@@ -27,8 +31,12 @@ class Loudness {
   static Loudness? fromTags(Map<String, String> tags) {
     double? db(String k) => _number(tags['REPLAYGAIN_${k}_GAIN']) ?? _r128(tags['R128_${k}_GAIN']);
     double? peak(String k) => _number(tags['REPLAYGAIN_${k}_PEAK']);
-    final l = Loudness(trackGain: db('TRACK'), trackPeak: peak('TRACK'), albumGain: db('ALBUM'),
-        albumPeak: peak('ALBUM'));
+    final l = Loudness(
+      trackGain: db('TRACK'),
+      trackPeak: peak('TRACK'),
+      albumGain: db('ALBUM'),
+      albumPeak: peak('ALBUM'),
+    );
     return l.isEmpty ? null : l;
   }
 
@@ -68,8 +76,12 @@ enum GainMode {
 /// The factor each song in a queue plays at. [albumOf] gives a song's album (its folder) and [loudnessOf] its tags.
 /// In [GainMode.album], a song next to another from the same album (an album played, or songs from one album queued
 /// one after the other) takes the album's gain, and a song on its own its own gain.
-List<double> queueGains(List<String> queue, GainMode mode, String? Function(String path) albumOf,
-    Loudness? Function(String path) loudnessOf) {
+List<double> queueGains(
+  List<String> queue,
+  GainMode mode,
+  String? Function(String path) albumOf,
+  Loudness? Function(String path) loudnessOf,
+) {
   final albums = [for (final x in queue) albumOf(x)];
   bool together(int i) {
     final a = albums[i];
@@ -106,13 +118,13 @@ Map<String, String> readGainTags(String path) {
     final ext = path.toLowerCase().split('.').last;
     final head = f.readSync(12);
     f.setPositionSync(0);
-    if (head.length >= 4 && head[0] == 0x49 && head[1] == 0x44 && head[2] == 0x33) return _id3(f);   // "ID3"
+    if (head.length >= 4 && head[0] == 0x49 && head[1] == 0x44 && head[2] == 0x33) return _id3(f); // "ID3"
     if (head.length >= 4 && latin1.decode(head.sublist(0, 4)) == 'OggS') return _ogg(f);
     if (head.length >= 8 && latin1.decode(head.sublist(4, 8)) == 'ftyp') return _mp4(f);
     if (ext == 'mp3' || ext == 'aac') return _id3(f);
     return const {};
   } on Object {
-    return const {};                      // unreadable or garbled: played as it is
+    return const {}; // unreadable or garbled: played as it is
   } finally {
     f?.closeSync();
   }
@@ -133,9 +145,10 @@ Map<String, String> _id3(RandomAccessFile f) {
   final size = (h[6] << 21) | (h[7] << 14) | (h[8] << 7) | h[9];
   if (size > 16 << 20) return out;
   var tag = f.readSync(size);
-  if (flags & 0x80 != 0 && version < 4) tag = _unsync(tag);     // the whole tag unsynchronised (2.2, 2.3)
+  if (flags & 0x80 != 0 && version < 4) tag = _unsync(tag); // the whole tag unsynchronised (2.2, 2.3)
   var at = 0;
-  if (flags & 0x40 != 0 && version >= 3) {                       // an extended header
+  if (flags & 0x40 != 0 && version >= 3) {
+    // an extended header
     final n = ByteData.sublistView(tag, 0, 4).getUint32(0);
     at = version >= 4 ? _syncsafe(tag, 0) : n + 4;
   }
@@ -144,12 +157,14 @@ Map<String, String> _id3(RandomAccessFile f) {
     final id = latin1.decode(tag.sublist(at, at + idLen));
     final len = version == 2
         ? (tag[at + 3] << 16) | (tag[at + 4] << 8) | tag[at + 5]
-        : version >= 4 ? _syncsafe(tag, at + 4) : ByteData.sublistView(tag, at + 4, at + 8).getUint32(0);
+        : version >= 4
+        ? _syncsafe(tag, at + 4)
+        : ByteData.sublistView(tag, at + 4, at + 8).getUint32(0);
     final start = at + headLen;
     if (len <= 0 || start + len > tag.length) break;
     if (id == 'TXXX' || id == 'TXX') {
       var body = tag.sublist(start, start + len);
-      if (version >= 4 && tag[at + 9] & 0x02 != 0) body = _unsync(body);   // this frame unsynchronised (2.4)
+      if (version >= 4 && tag[at + 9] & 0x02 != 0) body = _unsync(body); // this frame unsynchronised (2.4)
       final parts = _texts(body);
       if (parts.length >= 2) _keep(out, parts[0], parts[1]);
     }
@@ -230,8 +245,7 @@ Map<String, String> _mp4(RandomAccessFile f) {
     return found;
   }
 
-  (String, int, int)? child(List<(String, int, int)> bs, String type) =>
-      bs.where((b) => b.$1 == type).firstOrNull;
+  (String, int, int)? child(List<(String, int, int)> bs, String type) => bs.where((b) => b.$1 == type).firstOrNull;
   final moov = child(boxes(0, end), 'moov');
   final udta = moov == null ? null : child(boxes(moov.$2, moov.$3), 'udta');
   final meta = udta == null ? null : child(boxes(udta.$2, udta.$3), 'meta');
@@ -269,18 +283,19 @@ Map<String, String> _ogg(RandomAccessFile f) {
     final bodyLen = lacing.fold(0, (n, l) => n + l);
     final body = f.readSync(bodyLen);
     at += 27 + h[26] + bodyLen;
-    if (s != serial) continue;                     // another stream's page, interleaved
+    if (s != serial) continue; // another stream's page, interleaved
     var p = 0;
     for (final l in lacing) {
       current.addAll(body.sublist(p, math.min(p + l, body.length)));
       p += l;
-      if (l < 255) {                               // a packet ends here
+      if (l < 255) {
+        // a packet ends here
         packets.add(current);
         current = <int>[];
         if (packets.length == 2) break;
       }
     }
-    if (current.length > 16 << 20) break;          // a comment header this size is a picture, not worth reading on
+    if (current.length > 16 << 20) break; // a comment header this size is a picture, not worth reading on
   }
   if (packets.length < 2) return const {};
   final b = Uint8List.fromList(packets[1]);

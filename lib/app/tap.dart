@@ -9,20 +9,23 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 class TapArea extends SingleChildRenderObjectWidget {
   const TapArea({super.key, this.min, this.button = false, this.semantics = true, super.child});
+
   /// The least each way: by default 44 pt on iOS (Apple's guideline), 48 dp on Android (Google's)
   final double? min;
-  final bool button;            // read out as a button (a link that opens a screen)
-  final bool semantics;         // one node for a screen reader, as large as the target
+  final bool button; // read out as a button (a link that opens a screen)
+  final bool semantics; // one node for a screen reader, as large as the target
 
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderTapArea(_min(context), button, semantics);
 
-  double _min(BuildContext context) => min ?? switch (Theme.of(context).platform) {
+  double _min(BuildContext context) =>
+      min ??
+      switch (Theme.of(context).platform) {
         TargetPlatform.iOS || TargetPlatform.macOS => 44,
         _ => 48,
       };
