@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- flacmn's paper (theme.dart's scr): the window behind the app while it starts and between frames, so a launch
+         doesn't flash white, or black in the system's dark mode, before the paper screens (the app has no dark mode) -->
+    <color name="paper">#F6F4EE</color>
+</resources>
